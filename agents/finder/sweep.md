@@ -2,6 +2,7 @@
 name: sweep
 description: /review-gate's sweep at high, a fresh finder over the verified list hunting only defects not on it. Not for direct use; it expects the message the gate composes.
 model: opus
+disallowedTools: Agent
 background: true
 ---
 

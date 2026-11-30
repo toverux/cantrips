@@ -1,7 +1,8 @@
 ---
 name: cross-file
-description: A correctness finder of /review-gate, tracing each changed function to its callers and callees. Only the user summons it, through /review-gate or by naming it on a diff or a file, and it returns its candidates as JSON.
+description: A correctness finder of /review-gate, tracing each changed function to its callers and callees. Only the user summons it, through /review-gate or by name.
 model: opus
+disallowedTools: Agent
 background: true
 ---
 

@@ -20,7 +20,7 @@ Ship a Codex role set: a Codex plugin carries no agents.
 
 Each role is a plugin agent definition under `agents/`, loaded on Claude Code as `cantrips:<role>` — the finders under `agents/finder/`, the verifier, the arbiter and the deputy at its top — whose body is the role's whole brief and whose frontmatter pins the model and `background: true`.
 A skill dispatches a role by its scoped name, passes no model, and sends only what varies per dispatch; where the harness loads no plugin agents, one fixed fallback clause has it paste the definition's body into a general-purpose dispatch.
-A role's "edit nothing" stays a sentence of its body, and every role keeps every tool.
+A role's "edit nothing" stays a sentence of its body, and every role keeps every tool but `Agent`, which a role that dispatches no sub-agent drops through `disallowedTools`.
 Dispatches whose prompt is written at dispatch time — `/spec`'s rereader, `/research`'s reader, the deputy's second opinion and the like — stay general-purpose.
 
 What settled it is that a definition carries what a pasted brief could only ask for, and lets each brief live in one file.
@@ -33,3 +33,7 @@ A user or project agent of the same full name does not shadow a plugin role, as 
 A pinned alias depends on that model being available.
 An inline path that reads a body names what it takes from it, since the body's dispatch framing would otherwise bind the session ([AGENTS.md](../../AGENTS.md) rule 4).
 The Codex fallback clause has not been run.
+
+2026-11-30: the Decision's tool clause was narrowed in place, an exception to [`adr-format.md`](../../skills/compound/adr-format.md)'s status-flip-only rule.
+A dispatched role without `Agent` loads no agent listing: its first call fell from 13,430 to 11,696 input tokens on Claude Code 2.1.332, and a denylist keeps the session's MCP tools, unlike the allowlist refused above.
+The deputy keeps `Agent` for its second opinions; the fallback paste carries no such pin, accepted since no pinned body dispatches.

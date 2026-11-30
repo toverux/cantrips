@@ -25,6 +25,7 @@ Nothing fails when one drifts, so check them yourself whenever you touch the fil
 - `skills/<skill>/SKILL.md`: the one shared skills tree; both harnesses auto-discover it.
 - `agents/<role>.md`: the plugin agent definitions, one per role a skill dispatches, which Claude Code loads as `cantrips:<role>` (a subfolder joins the name with a colon); a definition is distributable like a skill, and a role's brief lives in its body and nowhere else.
   A definition's description says who summons the role, the user through the skill that dispatches it or by name, or the skill alone where the role takes only the message it composes, since no frontmatter field keeps a plugin agent out of automatic delegation and a description that reads as an open offer gets it dispatched unasked.
+  A role that dispatches no sub-agent pins `disallowedTools: Agent`, which keeps the agent listing out of its context.
   A skill's own `agents/openai.yaml` is unrelated: that is the skill's Codex sidecar, and defines no agent.
 - `mod/`: the loop panel mod, its pure core tested from `tests/mod/`; `mod/CLAUDE.md` holds its layout, reach boundary, style, tests and preview session, so read it before editing either folder or running `mise run dev:mod-preview`.
 - `.claude-plugin/plugin.json` + `.codex-plugin/plugin.json`: the dual manifests; shared fields must stay identical, and the `hooks` and `types` fields are Claude-only.
@@ -98,7 +99,7 @@ Nothing fails when one drifts, so check them yourself whenever you touch the fil
     A probe registers none of the skill's frontmatter hooks, since the body is inlined rather than loaded, so what a hook does is proven by the script's tests.
     A probe of whether an agent reaches a skill loads a copy of the checkout with `--plugin-dir`, since a skill copied into the temp directory is read as a file and proves no routing.
     Such a probe may open on the skill's slash command, which then loads the skill as a real run does.
-    An agent definition is proven on the mirrored install instead — `mise run dev:sync-install`, then a scratch session on the harness, its transcript dissected the same way — since a probe inlines a body and loads no plugin agent.
+    An agent definition is probed the same way, since `--plugin-dir` loads the plugin's agents too, its roles' transcripts read from `~/.claude/projects/<cwd-slug>/<session>/subagents/`.
     Dissect the transcript (`--output-format stream-json --verbose`) as well as the answer: every call, read, resent input and token spent is behaviour the skill caused, and a skill that reaches the right answer the long way still fails.
     A gate run over skill prose reviews wording, and wording always yields another finding.
 

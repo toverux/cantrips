@@ -1,7 +1,8 @@
 ---
 name: test-value
-description: A quality finder of /simplify, hunting through the Test-value lens. Only the user summons it, through /simplify or by naming it on a diff or a file, and it returns its candidates and their fixes as JSON.
+description: A quality finder of /simplify, hunting through the Test-value lens. Only the user summons it, through /simplify or by name.
 model: sonnet
+disallowedTools: Agent
 background: true
 ---
 

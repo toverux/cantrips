@@ -2,6 +2,7 @@
 name: low
 description: /review-gate's one finder at low, hunting the angles and lenses the gate names one at a time. Not for direct use; it expects the message the gate composes.
 model: opus
+disallowedTools: Agent
 background: true
 ---
 
