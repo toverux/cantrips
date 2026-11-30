@@ -1,5 +1,16 @@
 # Changelog
 
+## [5.1.1](https://github.com/toverux/cantrips/compare/v5.1.0...v5.1.1) (2026-11-30)
+
+
+### Bug Fixes
+
+* **agents:** keep the agent listing out of dispatched roles, so each review agent costs less ([9e3909e](https://github.com/toverux/cantrips/commit/9e3909ebe03d394a997fd8f7b0b440d12ddd1ff0)), closes [#79](https://github.com/toverux/cantrips/issues/79)
+* **commit:** commit with the message on stdin, saving a file write on every commit ([7f7d81b](https://github.com/toverux/cantrips/commit/7f7d81bd2f8654ee2e8628f2fe683b74e6d58635))
+* **release:** write release notes on gpt-6.1-terra and keep the full commit list below them ([18c4423](https://github.com/toverux/cantrips/commit/18c44231a45a6684cb8b0952ecf46df1f5cbbe84))
+* **review-gate:** ask before a fix changes what users see, so a review keeps an approved look ([479aa2d](https://github.com/toverux/cantrips/commit/479aa2d59c3d9ed7ab4ec5ad54ef30208b48cfcf)), closes [#121](https://github.com/toverux/cantrips/issues/121)
+* **review-gate:** keep a run's state where a reboot leaves it, so a crash no longer loses the run ([82507d8](https://github.com/toverux/cantrips/commit/82507d8c45e3e0849e3846692fc55ce25e83a9ca)), closes [#78](https://github.com/toverux/cantrips/issues/78)
+
 ## [5.1.0](https://github.com/toverux/cantrips/compare/v5.0.1...v5.1.0) (2026-11-22)
 
 
