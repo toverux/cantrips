@@ -1,6 +1,6 @@
 // CLI tests for findings.ts, through the command line the agent calls. Run: mise run test.
-// Each test spawns the current runtime on the script with TMPDIR pointed at a fresh directory, inside a throwaway
-// git repository of its own, so no test writes into this checkout's object store.
+// Each test spawns the current runtime on the script with TMPDIR and XDG_STATE_HOME pointed at a fresh directory,
+// inside a throwaway git repository of its own, so no test writes into this checkout's object store.
 
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -33,9 +33,9 @@ function sandbox(env: Record<string, string | undefined> = { CLAUDE_CODE_SESSION
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'findings-test-'));
   // The user's git configuration stays out, so a signing key or an excludes file of theirs changes no test, and so
   // does the caller's git environment, so a run from a git hook stays inside its own repository.
-  const base: Record<string, string> = { GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_SYSTEM: '/dev/null', XDG_CONFIG_HOME: tmp };
+  const base: Record<string, string> = { GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_SYSTEM: '/dev/null', XDG_CONFIG_HOME: tmp, XDG_STATE_HOME: path.join(tmp, 'state') };
   for (const [key, value] of Object.entries(process.env)) {
-    if (value !== undefined && !/^(GIT_.*|XDG_CONFIG_HOME|CLAUDE_CODE_SESSION_ID|CODEX_THREAD_ID|CODEX_SESSION_ID)$/.test(key)) {
+    if (value !== undefined && !/^(GIT_.*|XDG_CONFIG_HOME|XDG_STATE_HOME|CLAUDE_CODE_SESSION_ID|CODEX_THREAD_ID|CODEX_SESSION_ID)$/.test(key)) {
       base[key] = value;
     }
   }
@@ -55,7 +55,8 @@ function sandbox(env: Record<string, string | undefined> = { CLAUDE_CODE_SESSION
   git('add', '-A');
   git('-c', 'user.name=test', '-c', 'user.email=test@example.com', 'commit', '--quiet', '-m', 'initial');
   const hash = createHash('sha256').update(fs.realpathSync(repo)).digest('hex').slice(0, 12);
-  const dir = path.join(tmp, `cantrips-${process.getuid?.() ?? ''}`, 'review-gate');
+  const dir = path.join(tmp, 'state', 'cantrips', 'review-gate');
+  const temp = path.join(tmp, `cantrips-${process.getuid?.() ?? ''}`, 'review-gate');
   const pending = () => (fs.existsSync(dir) ? fs.readdirSync(dir).filter((n) => n.endsWith('.pending')) : []);
   // A hand-off's step is read as the Stop hook would deliver it; the file stays for the script to collect or drop.
   const call = (command: string, input?: unknown): Output => {
@@ -86,7 +87,7 @@ function sandbox(env: Record<string, string | undefined> = { CLAUDE_CODE_SESSION
     });
     return { status: run.status, stdout: run.stdout, stderr: run.stderr };
   };
-  return { dir, repo, hash, git, write, call, hook, pending, cleanup: () => fs.rmSync(tmp, { recursive: true, force: true }) };
+  return { dir, temp, repo, hash, git, write, call, hook, pending, cleanup: () => fs.rmSync(tmp, { recursive: true, force: true }) };
 }
 
 function withSandbox(name: string, body: (s: ReturnType<typeof sandbox>) => void, env?: Record<string, string>) {
@@ -165,6 +166,20 @@ withSandbox('start keys the state file on the session and worktree, in a private
   assert.ok(fs.existsSync(file));
   assert.equal(fs.statSync(s.dir).mode & 0o777, 0o700);
   assert.equal(fs.statSync(file).mode & 0o777, 0o600);
+  assert.ok(!fs.existsSync(s.temp));
+});
+
+withSandbox('a state home that refuses writes leaves the run in the temp directory', (s) => {
+  if (process.getuid?.() === 0) return; // root writes through the read-only mode
+  fs.mkdirSync(path.dirname(path.dirname(s.dir)), { mode: 0o500 });
+  const start = s.call('start', { level: 'medium', mode: 'report', target: 't' });
+  assert.equal(start.status, 0);
+  const file = path.join(s.temp, `test-session-${s.hash}.json`);
+  assert.ok(start.agent.includes(`state: ${file}`));
+  fs.chmodSync(path.dirname(path.dirname(s.dir)), 0o700); // a later call the sandbox does not hold
+  assert.equal(s.call('report', { spec: true, verifiers: { count: 1, grouping: 'file' }, candidates: [LRU] }).status, 0);
+  assert.ok(fs.existsSync(file));
+  assert.ok(!fs.existsSync(s.dir));
 });
 
 withSandbox('a per-user directory that is not a real directory of the user faults before touching anything', (s) => {
@@ -2010,7 +2025,7 @@ withSandbox('input errors exit 2 and name the field or ID below the delimiter', 
 
 withSandbox('a stdin held open with nothing written reads as no input', (s) => {
   const run = spawnSync('sh', ['-c', 'sleep 1 | "$0" "$1" close', process.execPath, SCRIPT], {
-    env: { ...process.env, CLAUDE_CODE_SESSION_ID: 'test-session', TMPDIR: path.dirname(path.dirname(s.dir)) },
+    env: { ...process.env, CLAUDE_CODE_SESSION_ID: 'test-session', XDG_STATE_HOME: path.dirname(path.dirname(s.dir)) },
     cwd: s.repo,
     encoding: 'utf8',
   });
@@ -2024,7 +2039,7 @@ withSandbox('a call that takes input says so when its stdin delivers none', (s) 
   assert.equal(empty.status, 2);
   assert.match(empty.agent, /^input error: stdin: no JSON read; .*redirect it from a file/);
   const held = spawnSync('sh', ['-c', 'sleep 1 | "$0" "$1" report', process.execPath, SCRIPT], {
-    env: { ...process.env, CLAUDE_CODE_SESSION_ID: 'test-session', TMPDIR: path.dirname(path.dirname(s.dir)) },
+    env: { ...process.env, CLAUDE_CODE_SESSION_ID: 'test-session', XDG_STATE_HOME: path.dirname(path.dirname(s.dir)) },
     cwd: s.repo,
     encoding: 'utf8',
   });

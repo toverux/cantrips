@@ -257,15 +257,20 @@ function rulingOf(c: Json, rulings: Map<number, Ruling>, where: string): Partial
 
 // ── state ──────────────────────────────────────────────────────────────────────────────────────
 
-// Per user, since the temp directory may be shared and the state directory is private.
-function stateDir(): string {
-  return path.join(os.tmpdir(), `cantrips-${process.getuid?.() ?? ''}`, 'review-gate');
+// The state home first, since a reboot clears the temp directory and the run with it. The temp directory stays as
+// the fallback: a sandbox keeps the home read-only (Codex CLI's default one does), and a run there still needs its
+// state. Its name is per user, since the temp directory may be shared and the state directory is private.
+function stateDirs(): [string, string] {
+  const home = process.env.XDG_STATE_HOME || path.join(os.homedir(), '.local', 'state');
+  return [
+    path.join(home, 'cantrips', 'review-gate'),
+    path.join(os.tmpdir(), `cantrips-${process.getuid?.() ?? ''}`, 'review-gate'),
+  ];
 }
 
-// Its name is predictable in a shared directory, so nothing is read, written or pruned under it unless the
-// per-user directory is a real directory of the user's own.
-function claimStateDir(): string {
-  const dir = stateDir();
+// Its name is predictable, so nothing is read, written or pruned under it unless the cantrips directory above it
+// is a real directory of the user's own.
+function claim(dir: string): string {
   const root = path.dirname(dir);
   fs.mkdirSync(root, { recursive: true, mode: 0o700 });
   const stat = fs.lstatSync(root);
@@ -277,6 +282,18 @@ function claimStateDir(): string {
   return dir;
 }
 
+// A directory the system refuses falls back, whatever code it gives (a sandbox may answer ENOENT); one that is not the
+// user's own still faults.
+function claimStateDir(): string {
+  const [home, temp] = stateDirs();
+  try {
+    return claim(home);
+  } catch (error) {
+    if (!(error as NodeJS.ErrnoException).code) throw error;
+    return claim(temp);
+  }
+}
+
 function envSession(): string | undefined {
   // Codex exports its conversation as CODEX_THREAD_ID and its root session as CODEX_SESSION_ID.
   return process.env.CLAUDE_CODE_SESSION_ID || process.env.CODEX_THREAD_ID || process.env.CODEX_SESSION_ID;
@@ -286,7 +303,8 @@ function git(args: string[], env = process.env): string {
   return execFileSync('git', args, { encoding: 'utf8', env, stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 }
 
-function statePath(session = envSession()): string {
+// A run stays in the directory that holds its state file, since one session's calls may differ in sandboxing.
+function statePath(session = envSession(), dir?: string): string {
   let toplevel: string;
   try {
     toplevel = git(['rev-parse', '--show-toplevel']);
@@ -295,11 +313,11 @@ function statePath(session = envSession()): string {
   }
   const worktree = createHash('sha256').update(toplevel).digest('hex').slice(0, 12);
   const name = session ? `${session.replace(/[^\w-]/g, '_')}-${worktree}` : worktree;
-  return path.join(stateDir(), `${name}.json`);
+  const held = dir ?? stateDirs().find((candidate) => fs.existsSync(path.join(candidate, `${name}.json`)));
+  return path.join(held ? claim(held) : claimStateDir(), `${name}.json`);
 }
 
 function load(file: string): State {
-  claimStateDir();
   if (!fs.existsSync(file)) throw new InputError('no run in this session and worktree: call start first');
   return JSON.parse(fs.readFileSync(file, 'utf8')) as State;
 }
@@ -311,7 +329,6 @@ function handoffPath(file: string, kind: string): string {
 
 function save(file: string, state: State): void {
   state.phase = phaseOf(state);
-  claimStateDir();
   const temp = `${file}.${process.pid}.tmp`;
   fs.writeFileSync(temp, `${JSON.stringify(state, null, 1)}\n`, { mode: 0o600 });
   fs.renameSync(temp, file);
@@ -1376,7 +1393,6 @@ function resumed(file: string): Result {
 
 // The step a call handed over and no Stop hook delivered, removed as it is read.
 function collect(file: string): string[] | undefined {
-  claimStateDir();
   for (const kind of HANDOFFS) {
     const pending = handoffPath(file, kind);
     if (!fs.existsSync(pending)) continue;
@@ -1398,19 +1414,20 @@ function resumeHook(kind: string): void {
   try {
     if (!HANDOFFS.includes(kind)) throw new Error(`unknown hand-off "${kind}": give ${HANDOFFS.join(', ')}`);
     const input = JSON.parse(fs.readFileSync(0, 'utf8')) as Json;
-    // Most turn ends hand nothing over, so they stop here, before git runs; no state directory, no run.
-    let names: string[] = [];
-    try {
-      names = fs.readdirSync(stateDir());
-    } catch {
-      return;
-    }
-    if (!names.some((name) => name.endsWith(`.${kind}.pending`))) return;
+    // Most turn ends hand nothing over, so they stop here, before git runs; no state directory, no run. The run
+    // may sit in either directory, since the hook may not share the call's sandbox.
+    const dir = stateDirs().find((candidate) => {
+      try {
+        return fs.readdirSync(candidate).some((name) => name.endsWith(`.${kind}.pending`));
+      } catch {
+        return false;
+      }
+    });
+    if (!dir) return;
     if (typeof input.cwd === 'string') process.chdir(input.cwd);
     const sessions = [...new Set([envSession(), input.session_id].filter((s) => typeof s === 'string' && s))];
-    claimStateDir();
     for (const session of sessions.length ? (sessions as string[]) : [undefined]) {
-      const pending = handoffPath(statePath(session), kind);
+      const pending = handoffPath(statePath(session, dir), kind);
       if (!fs.existsSync(pending)) continue;
       if (Date.now() - fs.statSync(pending).mtimeMs >= HANDOFF_TTL_MS) return;
       const step = fs.readFileSync(pending, 'utf8');
