@@ -267,8 +267,8 @@ flowchart TD
   `medium` 4 correctness + 5 quality finders for **precision** (≤8); `high` 6 + 5 for **recall**,
   then a gap-hunting sweep (≤15). The finders, the verifier and the arbiter are plugin agents.
 - **`--fix`** applies the surviving findings that fit inside the reviewed scope and names any it had
-  to hand back; a fix to running code lands only once a test or command goes red on the unfixed
-  code.
+  to hand back, among them a fix that would change what users see when no bug calls for it; a fix
+  to running code lands only once a test or command goes red on the unfixed code.
 - **`--loop`** implies `--fix` and converges instead of reporting once: a certifying pass, then fix
   batch, project checks, delta re-review of what changed, repeat, until nothing is left to fix.
   Anything needing you is printed the moment it is parked, with lettered options and a
