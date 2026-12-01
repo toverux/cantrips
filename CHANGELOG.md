@@ -1,5 +1,16 @@
 # Changelog
 
+## [6.0.0](https://github.com/toverux/cantrips/compare/v5.1.1...v6.0.0) (2026-12-01)
+
+
+### ⚠ BREAKING CHANGES
+
+* every skill is renamed with a `ca-` prefix and the old names are gone; `/review-gate` is now `/ca-review` and `/setup-cantrips-loop` is now `/ca-setup-loop`.
+
+### Features
+
+* name every skill `ca-…`, so its command never runs a built-in or another plugin's skill ([4954a6b](https://github.com/toverux/cantrips/commit/4954a6b864e6ed0efd2b107ede9d06a7d5220799)), closes [#76](https://github.com/toverux/cantrips/issues/76) [#117](https://github.com/toverux/cantrips/issues/117)
+
 ## [5.1.1](https://github.com/toverux/cantrips/compare/v5.1.0...v5.1.1) (2026-11-30)
 
 
