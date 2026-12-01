@@ -82,12 +82,12 @@ Verdicts by section:
 
 - **Standing** — an OK confirms the ledgered decision still covers the delta and writes nothing; a contest re-dispositions the delta in place as Merge, Rework or Skip, which then follows the normal regime.
 - **Disposition** — approve, adjust, or reject.
-- **Audit finding** — apply now, defer to a later `/spec`, or keep; defer is the default recommendation.
+- **Audit finding** — apply now, defer to a later `/ca-spec`, or keep; defer is the default recommendation.
 
 The audit findings are every local divergence no bullet covers, every bullet describing a difference that no longer exists, and every divergence justified by house formatting alone (a reflow, a restructure, a reordering, a gloss), ranked by what leaving them costs — behavior above maintenance.
 The house-formatting class travels as one grouped block with each divergence listed, one verdict covering the class.
 An apply-now lands this run under Step 4's rules — the restores and bullet deletions AGENTS.md rule 2 orders included.
-A defer travels to the `/spec` the closing flow pointer names as an entry in the ledger's "Deferred to the next `/spec`" section — the question, the forks it touches, the sync that raised it, and the user's or deputy's lean where one was given — since a question held only in this conversation reaches no later session; the edit an adjustment asks for travels the same way unless the user orders it applied now, the bullet recording the intent.
+A defer travels to the `/ca-spec` the closing flow pointer names as an entry in the ledger's "Deferred to the next `/ca-spec`" section — the question, the forks it touches, the sync that raised it, and the user's or deputy's lean where one was given — since a question held only in this conversation reaches no later session; the edit an adjustment asks for travels the same way unless the user orders it applied now, the bullet recording the intent.
 A keep is the user's explicit answer to a presented finding, and what it writes depends on the finding's class.
 A kept uncovered divergence gets one ledger bullet per divergence, in its section, recording the user's reason; a kept house-formatting divergence gets its bullet rewritten around that reason, which then justifies more than formatting, so neither the audit's classes nor rule 2 match it again.
 A kept stale-bullet proposal — the user declining a deletion — leaves the bullet standing and writes nothing new.
@@ -101,7 +101,7 @@ Apply only what a verdict ordered: approved dispositions and apply-now findings.
 - An apply-now audit finding lands with its ledger edit — a bullet written, rewritten or deleted — in the same edit.
 - Refresh the `Verified against <tag>.` line of every section the run measured — under the full audit, every fork section, whether or not anything changed — to the newest tag it was fully compared against: the new tag for the updated upstream's forks, the pinned tag for the rest, always the full prefixed tag the stamps already use.
   A section merely consulted keeps its old stamp untouched.
-- A section whose findings the run deferred to the `/spec` takes the annotated stamp the ledger's preamble defines, reason `<n> findings unresolved`, so the stamp does not read as a clean verification; each counted finding has its entry under "Deferred to the next `/spec`", written in the same edit.
+- A section whose findings the run deferred to the `/ca-spec` takes the annotated stamp the ledger's preamble defines, reason `<n> findings unresolved`, so the stamp does not read as a clean verification; each counted finding has its entry under "Deferred to the next `/ca-spec`", written in the same edit.
   A measurement the run could not complete — a fork skipped at the new tag, or a file still unread after the retry — adds the reason `not fully compared: <what>` to that same stamp, so the failure survives in the ledger rather than only in this session.
 - Advance the updated upstream's pin in the ledger's preamble and set each of its forks' `source:` to the new version, including forks where nothing merged — never one not fully compared at the new tag, which keeps its own `source:` and parks as a question — so the next sync starts from the right baseline.
   A secondary pin — the updated upstream's version recorded inside the `source:` of a fork whose primary upstream is the other one — advances the same way once the passage it names has been compared at the new tag, read from the two cached tags under `.scratch/sync/` since the tool measures a fork against its primary upstream only; one not compared keeps its version and parks as a question.
@@ -109,14 +109,14 @@ Apply only what a verdict ordered: approved dispositions and apply-now findings.
   A fork whose `version:` line already differs from `git show <this repo's last release tag>:skills/<fork>/SKILL.md` (a cantrips `v…` tag, never an upstream one) takes no second bump; where the sync's change is the larger, resize that bump instead.
 - A fork whose only change is its `source:` line takes a patch bump where no bump this release already covers it: that line is shipped frontmatter that moved, and left unbumped it would break the property that a fork's recorded version matches what it carries.
 
-Done when every block of the stream carries the user's verdict, every approved disposition and apply-now finding has been applied, every kept audit finding carries its ledger bullet, every fully compared section is stamped, every touched fork's `version` carries a bump covering this sync, the sync point is recorded, every parked question has been put to the user, and the sync's diff has been through `/review-gate high --loop` — an invocation handed to the user, the run holding the sync open until that gate has run; it stops short of the rest only by parking a question for the user.
+Done when every block of the stream carries the user's verdict, every approved disposition and apply-now finding has been applied, every kept audit finding carries its ledger bullet, every fully compared section is stamped, every touched fork's `version` carries a bump covering this sync, the sync point is recorded, every parked question has been put to the user, and the sync's diff has been through `/ca-review high --loop` — an invocation handed to the user, the run holding the sync open until that gate has run; it stops short of the rest only by parking a question for the user.
 
 Close with a flow pointer (the message's final paragraph, a blockquote in full italics opening `Next:` — or `Next steps:` over one bullet per pointer — each pointer naming its skill the way this skill was itself invoked, same prefix and namespace, and ending in a one-clause rationale after an em dash), a **chain** rendered in order:
 
-- `/review-gate high --loop` (user-invoked) — a byte-level diff spanning many shipped skills is not landed on trust.
-- `/commit` (user-invoked) — once the gate is green.
-- `/spec` (user-invoked), where the run deferred audit findings to it.
+- `/ca-review high --loop` (user-invoked) — a byte-level diff spanning many shipped skills is not landed on trust.
+- `/ca-commit` (user-invoked) — once the gate is green.
+- `/ca-spec` (user-invoked), where the run deferred audit findings to it.
 
-This skill is invoked bare while its targets are the plugin's, so render each target under the plugin's namespace (`/cantrips:commit`).
+This skill is invoked bare while its targets are the plugin's, so render each target under the plugin's namespace (`/cantrips:ca-commit`).
 
-Where the first rendered step that names a skill is `/review-gate`, precede the blockquote with a paragraph of its own recommending that the user compact the conversation first.
+Where the first rendered step that names a skill is `/ca-review`, precede the blockquote with a paragraph of its own recommending that the user compact the conversation first.

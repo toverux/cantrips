@@ -1,6 +1,6 @@
 ---
 name: arbiter
-description: /review-gate's arbiter in a run that applies fixes, ruling whether each finding is worth fixing here, and its ruling binds. Not for direct use; it expects the round's message the gate composes.
+description: /ca-review's arbiter in a run that applies fixes, ruling whether each finding is worth fixing here, and its ruling binds. Not for direct use; it expects the round's message the gate composes.
 model: fable
 disallowedTools: Agent
 background: true

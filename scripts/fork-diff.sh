@@ -16,7 +16,7 @@ usage() {
   cat <<'EOF'
 Usage: scripts/fork-diff.sh [--tag <tag>] [--refresh] [<skill>...]
 
-  <skill>     A fork to diff, e.g. `research`, `/research` or `skills/research`.
+  <skill>     A fork to diff, e.g. `ca-research`, `/ca-research` or `skills/ca-research`.
               With none given, every fork in skills/ is diffed.
   --tag       Diff against this upstream tag instead of the one `source:` pins — the comparison
               that shows which divergences upstream has already converged on. Pass it alongside an

@@ -3,7 +3,8 @@
 
 import type { GateView, LoopState } from '../types'
 import { SCRATCH, SPEC_FILE } from './feature.ts'
-import { modeFlag, resumeCommand } from './gate.ts'
+import { GATE_COMMAND, modeFlag, resumeCommand } from './gate.ts'
+import { stageCommand } from './loop.ts'
 
 const LEAD =
   'Copy these cantrips loop lines into the summary verbatim, keeping paths, not file contents:'
@@ -19,7 +20,7 @@ export function keepList(state: LoopState): string | null {
   const paths = [feature.hasSpec ? SPEC_FILE : null, feature.litTicket]
     .filter(file => file !== null)
     .map(file => `${SCRATCH}/${feature.slug}/${file}`)
-  const stage = state.stage === null ? '' : ` at /${state.stage}`
+  const stage = state.stage === null ? '' : ` at ${stageCommand(state.stage)}`
   const where = paths.length > 0 ? `; ${paths.join(', ')}` : ''
   const lines = [LEAD, `- ${feature.slug}${stage}${where}`]
   if (state.gate !== null) lines.push(`- ${gateLine(state.gate)}`)
@@ -29,7 +30,7 @@ export function keepList(state: LoopState): string | null {
 
 /** The run: its command, target, round, phase and parked findings, then the way on. */
 function gateLine(gate: GateView): string {
-  const command = ['/review-gate', gate.level, modeFlag(gate)].filter(part => part !== null)
+  const command = [GATE_COMMAND, gate.level, modeFlag(gate)].filter(part => part !== null)
   const parts = [`${command.join(' ')} on ${gate.target}`]
   // While reviewing, the round under way, as the pane's headline counts it.
   if (gate.mode === 'loop') parts.push(`round ${gate.round + (gate.phase === 'reviewing' ? 1 : 0)}`)

@@ -46,8 +46,8 @@ const record = (over: Partial<FeatureRecord> = {}): FeatureRecord => ({
 })
 
 test('stages entered before a touch join the first feature touched, and only it', () => {
-  const grilled = reduceSkill(INITIAL, 'cantrips:grilling', 'cantrips', 1)
-  const specced = reduceSkill(grilled, 'cantrips:spec', 'cantrips', 2)
+  const grilled = reduceSkill(INITIAL, 'cantrips:ca-grilling', 'cantrips', 1)
+  const specced = reduceSkill(grilled, 'cantrips:ca-spec', 'cantrips', 2)
   assert.deepEqual(specced.pending, ['grilling', 'spec'])
 
   const first = touchFeature(specced, 'alpha', undefined)
@@ -57,7 +57,7 @@ test('stages entered before a touch join the first feature touched, and only it'
   assert.equal(touchFeature(first, 'alpha', record()), first)
 
   // A stage entered once a feature is touched stays off the pending list.
-  const ticketed = reduceSkill(first, 'cantrips:tickets', 'cantrips', 3)
+  const ticketed = reduceSkill(first, 'cantrips:ca-tickets', 'cantrips', 3)
   assert.deepEqual(ticketed.trail, ['grilling', 'spec', 'tickets'])
   assert.deepEqual(ticketed.pending, [])
 
@@ -69,9 +69,9 @@ test('stages entered before a touch join the first feature touched, and only it'
 })
 
 test('a touched feature takes its stored trail ahead of the pending stages', () => {
-  const state = reduceSkill(INITIAL, 'cantrips:review-gate', 'cantrips', 1)
+  const state = reduceSkill(INITIAL, 'cantrips:ca-review', 'cantrips', 1)
   const touched = touchFeature(state, 'alpha', record())
-  assert.deepEqual(touched.trail, ['grilling', 'spec', 'tickets', 'implement', 'review-gate'])
+  assert.deepEqual(touched.trail, ['grilling', 'spec', 'tickets', 'implement', 'review'])
 })
 
 test('featureRecord keeps the stored stage while the session has none, and the lit ticket', () => {
@@ -83,12 +83,12 @@ test('featureRecord keeps the stored stage while the session has none, and the l
     ticket: '01-open.md',
     touchedAt: 900,
   })
-  const committing = reduceSkill(selected, 'cantrips:commit', 'cantrips', 2)
+  const committing = reduceSkill(selected, 'cantrips:ca-commit', 'cantrips', 2)
   assert.equal(featureRecord('sid-new', committing, record(), 900).stage, 'commit')
 })
 
 test('a call lights the ticket it names, else the stored one while open or under review', () => {
-  const specced = reduceSkill(INITIAL, 'cantrips:spec', 'cantrips', 1)
+  const specced = reduceSkill(INITIAL, 'cantrips:ca-spec', 'cantrips', 1)
   const named = selectFeature(specced, view, '02-done.md', record({ ticket: '01-open.md' }))
   assert.equal(named.feature?.litTicket, '02-done.md')
   assert.equal(named.touched, 'alpha')
@@ -99,11 +99,11 @@ test('a call lights the ticket it names, else the stored one while open or under
     selectFeature(INITIAL, view, null, record({ ticket, stage }))
   assert.equal(bare('01-open.md').feature?.litTicket, '01-open.md')
   assert.equal(bare('02-done.md').feature?.litTicket, null)
-  // `/implement` resolves its ticket before the review tail works on it.
-  for (const stage of ['implement', 'simplify', 'review-gate'] as const) {
+  // `/ca-implement` resolves its ticket before the review tail works on it.
+  for (const stage of ['implement', 'simplify', 'review'] as const) {
     assert.equal(bare('02-done.md', stage).feature?.litTicket, '02-done.md')
   }
-  assert.equal(bare('09-gone.md', 'review-gate').feature?.litTicket, null)
+  assert.equal(bare('09-gone.md', 'review').feature?.litTicket, null)
   // A record written before the ticket was kept has none.
   assert.equal(bare(undefined).feature?.litTicket, null)
   assert.equal(liveTicket('01-open.md', view.tickets, null), '01-open.md')
@@ -187,7 +187,7 @@ test('a row shows the stored ticket while it stands unresolved or under review',
     flightRows([{ slug: 'alpha', entries, stored }], { alpha: record({ stage }) }, null)[0]?.ticket
   assert.equal(row(parseTicket('01-open.md', OPEN)), '01')
   assert.equal(row(parseTicket('02-done.md', DONE)), null)
-  assert.equal(row(parseTicket('02-done.md', DONE), 'review-gate'), '02')
+  assert.equal(row(parseTicket('02-done.md', DONE), 'review'), '02')
   assert.equal(row(null), null)
 })
 

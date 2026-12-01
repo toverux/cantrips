@@ -1,4 +1,4 @@
-// The `/review-gate` run: the state file's path the script prints, the view its content gives,
+// The `/ca-review` run: the state file's path the script prints, the view its content gives,
 // and the words drawn from it. Pure: it takes commands, outputs and file text. The script records
 // the run's phase and its stops, so nothing here reads the loop's order.
 
@@ -271,6 +271,9 @@ export function stopText(gate: GateView): string | null {
   }
 }
 
+/** The command that runs the gate. */
+export const GATE_COMMAND = '/ca-review'
+
 /** The flag a `--loop` run was given: `--fsd` where the user handed it over. */
 function loopFlag(gate: GateView): string {
   return gate.isAutonomous ? '--fsd' : '--loop'
@@ -278,7 +281,7 @@ function loopFlag(gate: GateView): string {
 
 /** The command that continues a --loop run short of green. */
 export function resumeCommand(gate: GateView): string {
-  return `/review-gate ${loopFlag(gate)}`
+  return `${GATE_COMMAND} ${loopFlag(gate)}`
 }
 
 /** The words that lead a stopped run's way out up to its command. */

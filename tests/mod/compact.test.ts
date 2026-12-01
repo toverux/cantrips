@@ -43,7 +43,7 @@ const ASK =
 
 const state = (over: Partial<LoopState> = {}): LoopState => ({
   ...INITIAL,
-  stage: 'review-gate',
+  stage: 'review',
   feature,
   ...over,
 })
@@ -57,11 +57,11 @@ test('a waiting gate run lists its arguments, round and parked findings', () => 
     keepList(state({ gate, deputy: 'advisor' })),
     [
       LEAD,
-      '- csv-export at /review-gate; .scratch/csv-export/spec.md,' +
+      '- csv-export at /ca-review; .scratch/csv-export/spec.md,' +
         ' .scratch/csv-export/03-header-row.md',
-      '- /review-gate high --loop on the staged changes, round 2, waiting on the user for' +
+      '- /ca-review high --loop on the staged changes, round 2, waiting on the user for' +
         ' F4 (an empty report exports no header row), F7 (the delimiter setting is ignored on' +
-        ' re-export); then /review-gate --loop',
+        ' re-export); then /ca-review --loop',
       '- Deputy: advisor',
       ASK,
     ].join('\n'),
@@ -79,7 +79,7 @@ test('a feature alone: no stage, no ticket, no gate, no deputy reported or one d
   const unspecified = { ...bare, hasSpec: false }
   assert.equal(
     keepList(state({ stage: 'tickets', feature: unspecified })),
-    [LEAD, '- csv-export at /tickets', ASK].join('\n'),
+    [LEAD, '- csv-export at /ca-tickets', ASK].join('\n'),
   )
 })
 
@@ -88,28 +88,28 @@ test('the gate line words each phase, the way on until a --loop run is green', (
     keepList(state({ gate: { ...gate, forYou: [], ...over } }))?.split('\n')[2]
   assert.equal(
     line({ phase: 'reviewing' }),
-    '- /review-gate high --loop on the staged changes, round 3, reviewing;' +
-      ' then /review-gate --loop',
+    '- /ca-review high --loop on the staged changes, round 3, reviewing;' +
+      ' then /ca-review --loop',
   )
   assert.equal(
     line({ phase: 'fixing' }),
-    '- /review-gate high --loop on the staged changes, round 2, fixing; then /review-gate --loop',
+    '- /ca-review high --loop on the staged changes, round 2, fixing; then /ca-review --loop',
   )
   assert.equal(
     line({ phase: 'green', isAutonomous: true }),
-    '- /review-gate high --fsd on the staged changes, round 2, green',
+    '- /ca-review high --fsd on the staged changes, round 2, green',
   )
   assert.equal(
     line({ phase: 'stopped', stop: { condition: 'rounds', tripped: 'round 5 reached' } }),
-    '- /review-gate high --loop on the staged changes, round 2, stopped; then /review-gate --loop',
+    '- /ca-review high --loop on the staged changes, round 2, stopped; then /ca-review --loop',
   )
   assert.equal(
     line({ mode: 'report', phase: 'done', round: 0 }),
-    '- /review-gate high on the staged changes, done',
+    '- /ca-review high on the staged changes, done',
   )
   assert.equal(
     line({ mode: 'fix', phase: 'fixing', round: 0 }),
-    '- /review-gate high --fix on the staged changes, fixing',
+    '- /ca-review high --fix on the staged changes, fixing',
   )
 })
 

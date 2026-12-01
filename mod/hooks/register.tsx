@@ -117,9 +117,9 @@ const TOOL = new RegExp(`^mcp__cantrips__${LOOP_TOOL.name}$`)
 // the module never saw.
 const UNSEEN_AGENTS = { agents: [], deputy: null, viewNote: null }
 
-// Change the tag when LoopState's fields change: an earlier version's value outlives a reload
-// and is then declined.
-const loop = atom({ plugin: 'cantrips', key: 'loop' } as const, INITIAL, { shape: 'loop-8' })
+// Change the tag when LoopState's fields or the values they admit change: an earlier version's
+// value outlives a reload and is then declined.
+const loop = atom({ plugin: 'cantrips', key: 'loop' } as const, INITIAL, { shape: 'loop-9' })
 
 export const register: Register = on => {
   const live: Live = { tick: null, isTurnRunning: false }

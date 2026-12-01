@@ -2,8 +2,8 @@
 
 ## Project overview
 
-`cantrips` is a multi-harness (Claude Code + Codex) plugin of curated agent skills: the core engineering loop (/grilling → /spec → /tickets → /implement + /tdd → /simplify → /review-gate → /commit → /compound) plus its supporting skills.
-A feature's spec and tickets are disposable working material under a gitignored `.scratch/`, deleted once the feature closes ([docs/agents/cantrips-loop.md](docs/agents/cantrips-loop.md)); what survives is the skills, git history, the decision records in `docs/adr/`, and the deferred ideas on the roadmap, kept in GitHub issues through `/roadmap`.
+`cantrips` is a multi-harness (Claude Code + Codex) plugin of curated agent skills: the core engineering loop (/ca-grilling → /ca-spec → /ca-tickets → /ca-implement + /ca-tdd → /ca-simplify → /ca-review → /ca-commit → /ca-compound) plus its supporting skills.
+A feature's spec and tickets are disposable working material under a gitignored `.scratch/`, deleted once the feature closes ([docs/agents/cantrips-loop.md](docs/agents/cantrips-loop.md)); what survives is the skills, git history, the decision records in `docs/adr/`, and the deferred ideas on the roadmap, kept in GitHub issues through `/ca-roadmap`.
 
 The plugin also ships a Claude Code mod, the loop panel under `mod/`: a pane beside the chat that shows the loop's stage, the feature's spec and ticket board, and a band chip that opens it.
 The repository **is** the plugin: the manifests, the skills tree, the mod, and the catalog files that publish it all sit at the root, and an install copies the whole checkout.
@@ -11,7 +11,7 @@ Everything else here (`docs/`, this file) therefore rides along into an install;
 
 ## There is no build
 
-This repository is content, not code: no dependencies, no package manager, no build, no lint step, and no tests but those of the scripts skills ship, such as `skills/review-gate/scripts/findings.test.ts` over the script `/review-gate` reports through, and those of the mod.
+This repository is content, not code: no dependencies, no package manager, no build, no lint step, and no tests but those of the scripts skills ship, such as `skills/ca-review/scripts/findings.test.ts` over the script `/ca-review` reports through, and those of the mod.
 `mise run test` runs every such file and the mod's pure core under `node --test`, with node 22.18 or later on PATH and nothing else installed, then the mod's mounted scenarios.
 Nothing needs installing to work on it, and nothing gates an edit: the tests are there to run when you touch a script or the mod, never a step an edit must pass.
 The one mechanical convention is [.editorconfig](.editorconfig) (LF, UTF-8, two-space indent, trailing newline, 100-column guide).
@@ -32,23 +32,23 @@ Nothing fails when one drifts, so check them yourself whenever you touch the fil
 - `.claude-plugin/marketplace.json` + `.agents/plugins/marketplace.json`: the catalog files that publish this repo as an installable plugin (Claude Code takes a string `source`, Codex CLI the object form; both point at `./`).
 - `FORKS.md`: the fork divergence ledger — every upstream skill listed, forks with how they deliberately differ and a reason that stays true of the fork as it stands, the rest marked not ported; `/sync-upstream` and human readers both consult it.
 - `docs/agents/cantrips-loop.md`: the per-repo loop config — what the storage verbs translate to here, and which knowledge stores are enabled (`docs/adr/` on, `docs/solutions/` off).
-  Storage-touching skills read it instead of `skills/setup-cantrips-loop/defaults.md`; `/setup-cantrips-loop` rewrites it.
+  Storage-touching skills read it instead of `skills/ca-setup-loop/defaults.md`; `/ca-setup-loop` rewrites it.
 - `.scratch/<feature>/`: the spec and tickets of a feature in flight, gitignored and disposable — deleted when the feature closes, which is the human's act.
   `.scratch/sync/` is not feature material but `dev:fork-diff`'s cache of upstream files, outliving any one feature and safe to delete wholesale.
-- `docs/adr/`: durable decision records with supersession chains, written only through `/compound`'s user gate and read back by `/spec`.
-- `docs/research/`: primary-source research notes, written by `/research`.
+- `docs/adr/`: durable decision records with supersession chains, written only through `/ca-compound`'s user gate and read back by `/ca-spec`.
+- `docs/research/`: primary-source research notes, written by `/ca-research`.
 - `scripts/`: repository tooling — the bodies `mise.toml`'s tasks wrap, kept in files so a task definition reads as what it runs.
   Root `scripts/` maintains this repository, unlike the `scripts/` directories inside skill folders, which are shipped assets an installed skill invokes; no skill in the plugin's tree may reference anything here.
   `mise.toml` runs these directly, so stage anything added here with `git add --chmod=+x` — a plain add records mode 100644 and the task then fails on a fresh Unix checkout.
 
 ## How to add or revise a skill
 
-1. Write against the `/writing-for-agents` standard (`skills/writing-for-agents/SKILL.md`): predictability, leading words, checkable completion criteria, progressive disclosure, positive phrasing, no no-ops, prune sediment.
+1. Write against the `/ca-writing-for-agents` standard (`skills/ca-writing-for-agents/SKILL.md`): predictability, leading words, checkable completion criteria, progressive disclosure, positive phrasing, no no-ops, prune sediment.
    Forks prune rather than pad: a fork carries no restatement upstream lacks.
    Running longer than upstream is not a violation of that: a fork may add rules upstream has no counterpart for.
    A skill is guidance for an adaptive agent, not a program: state the intent and the guardrails the agent cannot infer — when to stop, when to ask, what done proves — and leave enumerable edge cases to its judgement.
    A skill makes no session pay for a read or a step it has no use for, and an agent that already holds what a step would fetch stays free to skip it.
-   A skill's argument is the user speaking: read it as you read any request, and match a word as a flag only where the argument-hint declares it one, as `/review-gate`'s `--fix`.
+   A skill's argument is the user speaking: read it as you read any request, and match a word as a flag only where the argument-hint declares it one, as `/ca-review`'s `--fix`.
    A rule set that grows a clause per reviewed case is the symptom; hold such a file to a line budget and cut before adding.
 2. Frontmatter: `name`, `description` (trigger-rich for model-invoked skills; one human-facing line + `disable-model-invocation: true` for user-invoked ones), `argument-hint` where an argument is meaningful, `version` (per-skill semver; bumped per the versioning section below), and for forks `source` recording upstream provenance, e.g. `source: mattpocock/skills@1.2.3 (to-spec)`.
    `version` and `source` are unofficial keys the loaders ignore.
@@ -58,36 +58,36 @@ Nothing fails when one drifts, so check them yourself whenever you touch the fil
    Where a divergence already sits in carried text and house formatting is all it buys — a reflow, a restructure, a reordering, a gloss — restore upstream's bytes on sight, and delete the bullet that recorded it in the same edit; a `/sync-upstream` run instead surfaces both — restore and bullet deletion — as one audit finding, deferred to the spec its close names.
    Where the edit pruned a genuine no-op instead, keep it, and record it in [FORKS.md](FORKS.md) like any other divergence.
    Where a fork keeps a pruned passage's substance inline, check the inline copy against the whole passage it replaces, since a clause dropped there reads as the passage to every later record.
-   Where a fork needs a name for something upstream already names, take upstream's name.
+   Where a fork needs a name for something upstream already names, take upstream's name; a skill's own name is the one exception, taking the `ca-` prefix every skill here carries.
    Every skill carries an `agents/openai.yaml` sidecar (`interface.display_name`, `interface.short_description`, `policy.allow_implicit_invocation`): `false` for user-invoked skills — Codex CLI ignores `disable-model-invocation`, so the sidecar is what stops auto-firing there — and `true` for model-invoked ones, stating the intent explicitly rather than leaning on Codex defaults.
    The sidecar's `allow_implicit_invocation` is always the logical inverse of the SKILL.md `disable-model-invocation`; a skill shipped without a sidecar auto-fires in Codex whatever its frontmatter says.
 3. Pipeline skills end with a flow pointer naming the next step(s) of the loop and marking a user-invoked target `(user-invoked)`; keep those pointers consistent when renaming or inserting skills.
-   Author each closing from [flow-pointers.md](skills/writing-for-agents/flow-pointers.md): every closing carries its format clause and its deputy step word for word, a closing whose first rendered step naming a skill can be `/review-gate` carries its compact hint the same way, and a gate that puts a decision to the user carries its routing clause the same way, the copies staying identical across skills as rule 5 asks for its own clause.
+   Author each closing from [flow-pointers.md](skills/ca-writing-for-agents/flow-pointers.md): every closing carries its format clause and its deputy step word for word, a closing whose first rendered step naming a skill can be `/ca-review` carries its compact hint the same way, and a gate that puts a decision to the user carries its routing clause the same way, the copies staying identical across skills as rule 5 asks for its own clause.
    The format rides in the closing because an agent closing a skill skips a read whose target holds only presentation.
    An agent cannot observe its own context level, so the compact hint conditions on the rendered step alone and is addressed to the user, who can.
 4. A sibling reference file that declares what it extends or replaces must cover every path the parent skill can take — the `inline` pass included, since it reaches none of the sections a main-path declaration names.
    A declaration that names only the main path leaves the other paths running the parent's own rules, which is how a mode degrades silently at one level while reading correct at the others.
    The inverse costs as much: a brief written for a dispatched carrier holds lines addressed to one, so a fallback that runs the pass inline names what travels rather than reusing the whole prompt.
-   A lens finder's definition says "You edit nothing" — right for a finder, and in the parent context it forbids the fixes `/simplify`'s next step tells that same context to apply.
+   A lens finder's definition says "You edit nothing" — right for a finder, and in the parent context it forbids the fixes `/ca-simplify`'s next step tells that same context to apply.
 5. Every step that dispatches a general-purpose sub-agent asks for a background dispatch and carries the parenthetical "(Claude Code: do not use `run_in_background: false`)".
    A blocking dispatch freezes the session for as long as the agent runs, which degrades the user experience and is invisible from inside the skill.
-   A step that tiers a general-purpose dispatch carries the "Model selection" paragraph `/spec` holds for its rereader, changing only the noun for the dispatch it tiers, and the tier where that dispatch wants another — a top tier reads "the platform's most capable model" and drops the sentence naming a Claude Code class, since the top class is renamed faster than a skill is revised.
+   A step that tiers a general-purpose dispatch carries the "Model selection" paragraph `/ca-spec` holds for its rereader, changing only the noun for the dispatch it tiers, and the tier where that dispatch wants another — a top tier reads "the platform's most capable model" and drops the sentence naming a Claude Code class, since the top class is renamed faster than a skill is revised.
    A step that dispatches a definition from `agents/` names it by its scoped name, passes no model of its own — a per-dispatch model outranks the frontmatter pin — and carries the fallback clause, changing only the link: "Where the harness loads no plugin agent definitions, read [`<role>.md`](../../agents/<role>.md), skip its frontmatter, paste its body into a general-purpose dispatch run in the background, and apply the model its frontmatter names where the dispatch primitive exposes a selector."
    The parenthetical and the model paragraph stay off such a step, since the definition pins both; a definition's frontmatter may name a model alias, while a body, like a skill's, still names no class.
-   These three, and the Stop hook `/storage` names as Claude Code's, are the only harness-specific settings a skill body may name, and each clause stays identical across skills so a reader meets one clause, not five.
+   These three, and the Stop hook `/ca-storage` names as Claude Code's, are the only harness-specific settings a skill body may name, and each clause stays identical across skills so a reader meets one clause, not five.
 6. Distributability rule: the plugin must be installable by anybody — no user-specific paths, names, or personal conventions inside skill bodies.
    Personalization belongs in the user's own global CLAUDE.md.
-7. Cross-skill references use this repo's names (`/spec`, `/commit`, `/compound`…), never upstream names.
+7. Cross-skill references use this repo's names (`/ca-spec`, `/ca-commit`, `/ca-compound`…), never upstream names.
    In docs and prose, skill names always carry the `/` prefix, whatever the invocation mode.
 8. Markdown intended for agents (SKILL.md files and their references, AGENTS.md, specs) goes one sentence per line, and is exempt from the 100-column guide.
    Text carried from an upstream is the exception rule 2 already covers: its line breaks stay upstream's, however long its lines run, since reflowing re-creates the whole paragraph as a diff at every sync.
    Human-facing docs (README.md, WHY.md, NOTICE.md) wrap at ~100 columns instead.
 9. A gate branches on what the agent can observe in what it holds, never on how that material was produced.
-   "Working from a spec that folded in the standing decisions" is observable; "arriving from `/implement`" and "working from a spec" are provenance, and an agent that got there another way matches neither branch and invents the behavior.
+   "Working from a spec that folded in the standing decisions" is observable; "arriving from `/ca-implement`" and "working from a spec" are provenance, and an agent that got there another way matches neither branch and invents the behavior.
    Where a gate has a second branch, both branch on the one test, so the pair partitions every route into the skill.
-10. Three settled sentences point at the loop config, and a skill takes the one its own use calls for: the verb form where it speaks a storage verb, the store form where it only gates a knowledge-store read, the roadmap form where it hands roadmap work to `/roadmap`.
-    The store form states the fallback outright — the store is off — where the verb form sends the reader to [defaults.md](skills/setup-cantrips-loop/defaults.md) for it, so a skill that speaks no verb and takes the verb form buys a load it cannot act on.
-    Copy the wording from a skill that already carries the form — `/spec` for the verb form; `/diagnosing-bugs` for the store form, swapping only which store or stores it names as off; `/compound` for the roadmap form's opening clause, which has the config read before it conditions on it keeping the roadmap in GitHub issues, since a condition on an unopened file never fires, its tail saying what the skill hands over — as rule 5 asks for its own clause.
+10. Three settled sentences point at the loop config, and a skill takes the one its own use calls for: the verb form where it speaks a storage verb, the store form where it only gates a knowledge-store read, the roadmap form where it hands roadmap work to `/ca-roadmap`.
+    The store form states the fallback outright — the store is off — where the verb form sends the reader to [defaults.md](skills/ca-setup-loop/defaults.md) for it, so a skill that speaks no verb and takes the verb form buys a load it cannot act on.
+    Copy the wording from a skill that already carries the form — `/ca-spec` for the verb form; `/ca-diagnosing-bugs` for the store form, swapping only which store or stores it names as off; `/ca-compound` for the roadmap form's opening clause, which has the config read before it conditions on it keeping the roadmap in GitHub issues, since a condition on an unopened file never fires, its tail saying what the skill hands over — as rule 5 asks for its own clause.
 11. Prove a skill edit by probing what it makes an agent produce: pose a hypothetical finished-work scenario to a fresh agent holding only the revised skill and how it was invoked, ask for its next response, and grade that against a pass line written beforehand, from a scenario that leaves the behaviour under test for the skill to decide.
     Run each scenario against the unedited skill too: a pass line it already meets proves nothing about the edit.
     Run each three times, together, and count it passed only when all three pass: one run shows what the skill allows, not what it makes likely, and runs sharing a machine show what one alone hides.
@@ -147,6 +147,6 @@ Ask first before:
 ## Preferred agent behavior
 
 - Start by inspecting existing patterns: read a neighboring skill before writing a new one.
-- Before editing a file, search the roadmap for its name through `/roadmap`, and propose each item whose `Adopt when` fires as a related change, for the user to include or leave.
+- Before editing a file, search the roadmap for its name through `/ca-roadmap`, and propose each item whose `Adopt when` fires as a related change, for the user to include or leave.
 - CLAUDE.md here is a committed relative symlink to AGENTS.md; edit AGENTS.md, never the symlink.
 - Propose updates to this file when you notice a pattern or introduce changes that deserve to be documented for future sessions.

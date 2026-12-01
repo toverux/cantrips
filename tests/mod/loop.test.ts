@@ -36,35 +36,45 @@ const feature: FeatureView = {
 }
 
 test('skillName drops the plugin prefix and nothing else', () => {
-  assert.equal(skillName('cantrips:implement', 'cantrips'), 'implement')
-  assert.equal(skillName('implement', 'cantrips'), 'implement')
+  assert.equal(skillName('cantrips:ca-implement', 'cantrips'), 'ca-implement')
+  assert.equal(skillName('ca-implement', 'cantrips'), 'ca-implement')
   assert.equal(skillName('other:implement', 'cantrips'), 'other:implement')
 })
 
 test('a stage lights the rail, joins the trail and starts its clock', () => {
-  const afterSpec = reduceSkill(INITIAL, 'cantrips:spec', 'cantrips', 100)
-  const afterImplement = reduceSkill(afterSpec, 'cantrips:implement', 'cantrips', 200)
+  const afterSpec = reduceSkill(INITIAL, 'cantrips:ca-spec', 'cantrips', 100)
+  const afterImplement = reduceSkill(afterSpec, 'cantrips:ca-implement', 'cantrips', 200)
   assert.equal(afterImplement.stage, 'implement')
   assert.equal(afterImplement.stageSince, 200)
   assert.deepEqual(afterImplement.trail, ['spec', 'implement'])
   assert.equal(afterImplement.sawSkill, true)
-  const again = reduceSkill(afterImplement, 'cantrips:implement', 'cantrips', 300)
+  const again = reduceSkill(afterImplement, 'cantrips:ca-implement', 'cantrips', 300)
   assert.equal(again.stageSince, 300)
   assert.deepEqual(again.trail, ['spec', 'implement'])
 })
 
+test('a stage lights from its ca- name alone, an old bare name lighting none', () => {
+  assert.equal(reduceSkill(INITIAL, 'cantrips:ca-review', 'cantrips', 1).stage, 'review')
+  assert.equal(reduceSkill(INITIAL, 'cantrips:ca-spec', 'cantrips', 1).stage, 'spec')
+  for (const old of ['cantrips:review-gate', 'cantrips:spec', 'cantrips:ca-review-gate']) {
+    const state = reduceSkill(INITIAL, old, 'cantrips', 1)
+    assert.equal(state.stage, null)
+    assert.deepEqual(state.trail, [])
+  }
+})
+
 test('a skill outside the eight stages is the activity and leaves the rail', () => {
-  const implementing = reduceSkill(INITIAL, 'cantrips:implement', 'cantrips', 100)
-  const state = reduceSkill(implementing, 'cantrips:deputy', 'cantrips', 200)
+  const implementing = reduceSkill(INITIAL, 'cantrips:ca-implement', 'cantrips', 100)
+  const state = reduceSkill(implementing, 'cantrips:ca-deputy', 'cantrips', 200)
   assert.equal(state.stage, 'implement')
   assert.equal(state.stageSince, 100)
-  assert.equal(state.activity, 'deputy')
+  assert.equal(state.activity, 'ca-deputy')
   assert.deepEqual(state.trail, ['implement'])
 })
 
 test('railStops tells the current, visited, skipped and coming stages apart', () => {
-  const afterSpec = reduceSkill(INITIAL, 'cantrips:spec', 'cantrips', 1)
-  const state = reduceSkill(afterSpec, 'cantrips:tickets', 'cantrips', 2)
+  const afterSpec = reduceSkill(INITIAL, 'cantrips:ca-spec', 'cantrips', 1)
+  const state = reduceSkill(afterSpec, 'cantrips:ca-tickets', 'cantrips', 2)
   const stops = railStops(state)
   assert.equal(stops.length, 8)
   const stop = (stage: string) => stops.find(one => one.stage === stage)
@@ -96,7 +106,7 @@ test('railStops tells the current, visited, skipped and coming stages apart', ()
 })
 
 test('railStops leaves a stage after the current one coming, though a past run visited it', () => {
-  const trail: Stage[] = ['spec', 'tickets', 'implement', 'simplify', 'review-gate', 'commit']
+  const trail: Stage[] = ['spec', 'tickets', 'implement', 'simplify', 'review', 'commit']
   const visited = (stage: Stage | null) =>
     railStops({ ...INITIAL, stage, trail })
       .filter(one => one.isVisited)
@@ -112,7 +122,7 @@ test('isStruck spares the lit ticket while its work is still under review', () =
   }
   const at = (stage: Stage | null) => ({ ...INITIAL, stage, feature: resolved })
   const [other, lit] = resolved.tickets as [Ticket, Ticket]
-  for (const stage of ['implement', 'simplify', 'review-gate'] as const) {
+  for (const stage of ['implement', 'simplify', 'review'] as const) {
     assert.equal(isStruck(at(stage), lit), false)
     assert.equal(isStruck(at(stage), other), true)
   }
@@ -122,7 +132,7 @@ test('isStruck spares the lit ticket while its work is still under review', () =
 })
 
 test('withFileTrail seeds spec and tickets from the files, ahead of what the session saw', () => {
-  const seen = reduceSkill(INITIAL, 'cantrips:implement', 'cantrips', 1)
+  const seen = reduceSkill(INITIAL, 'cantrips:ca-implement', 'cantrips', 1)
   assert.deepEqual(withFileTrail({ ...seen, feature }).trail, ['spec', 'tickets', 'implement'])
   const noTickets = { ...feature, tickets: [] }
   assert.deepEqual(withFileTrail({ ...seen, feature: noTickets }).trail, ['spec', 'implement'])

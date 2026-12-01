@@ -21,8 +21,8 @@ import {
 import { INITIAL, chipText } from '../../mod/core/loop.ts'
 import type { GateView } from '../../mod/types/index.d.ts'
 
-const SCRIPT = 'node "/plugins/cantrips/skills/review-gate/scripts/findings.ts"'
-const PATH = '/tmp/cantrips-1000/review-gate/sid-1-0123456789ab.json'
+const SCRIPT = 'node "/plugins/cantrips/skills/ca-review/scripts/findings.ts"'
+const PATH = '/tmp/cantrips-1000/ca-review/sid-1-0123456789ab.json'
 
 const finding = (id: number, over: Record<string, unknown> = {}) => ({
   id,
@@ -270,10 +270,10 @@ test('stopText words each condition the script trips, and a new one as given', (
 })
 
 test('wayOut names the argument that continues the run', () => {
-  assert.equal(resumeCommand(view({ autonomous: true })), '/review-gate --fsd')
-  assert.equal(wayOut(view()), "Settle what's for you, then /review-gate --loop.")
+  assert.equal(resumeCommand(view({ autonomous: true })), '/ca-review --fsd')
+  assert.equal(wayOut(view()), "Settle what's for you, then /ca-review --loop.")
   const handsOff = view({ autonomous: true })
-  assert.equal(wayOut(handsOff), "Settle what's for you, then /review-gate --fsd.")
+  assert.equal(wayOut(handsOff), "Settle what's for you, then /ca-review --fsd.")
 })
 
 test('gateStatus speaks once the run stopped or waits on the user, and is clear otherwise', () => {
@@ -281,7 +281,7 @@ test('gateStatus speaks once the run stopped or waits on the user, and is clear 
   assert.equal(
     gateStatus(view({ phase: 'stopped', stop, stopped: true })),
     "review gate stopped. Fixes didn't hold for F41, F44. " +
-      "Settle what's for you, then /review-gate --loop.",
+      "Settle what's for you, then /ca-review --loop.",
   )
   // A stop tripped in a run still at work may lapse before it closes.
   assert.equal(gateStatus(view({ stop })), undefined)
@@ -307,9 +307,9 @@ test('gateChip carries the one fact that matters most', () => {
 })
 
 test('chipText carries the gate while a run is in view', () => {
-  const inView = { ...INITIAL, stage: 'review-gate' as const, gate: view() }
-  assert.equal(chipText(inView), 'review-gate · 2 for you')
+  const inView = { ...INITIAL, stage: 'review' as const, gate: view() }
+  assert.equal(chipText(inView), 'review · 2 for you')
   const quiet = view({ phase: 'reviewing', findings: [], queue: [] })
-  assert.equal(chipText({ ...INITIAL, stage: 'review-gate', gate: quiet }), 'review-gate')
-  assert.equal(chipText({ ...INITIAL, stage: 'review-gate' }), 'review-gate')
+  assert.equal(chipText({ ...INITIAL, stage: 'review', gate: quiet }), 'review')
+  assert.equal(chipText({ ...INITIAL, stage: 'review' }), 'review')
 })

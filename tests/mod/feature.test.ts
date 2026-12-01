@@ -60,7 +60,7 @@ test('parseTicket reads number, title, blockers, resolution and criteria', () =>
   })
 })
 
-test('parseTicket drops the number prefix the /tickets template writes', () => {
+test('parseTicket drops the number prefix the /ca-tickets template writes', () => {
   assert.equal(parseTicket('03-x.md', '# 03: X\n').title, 'X')
 })
 

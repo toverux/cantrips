@@ -10,7 +10,7 @@ export const STAGES: readonly Stage[] = [
   'tickets',
   'implement',
   'simplify',
-  'review-gate',
+  'review',
   'commit',
   'compound',
 ]
@@ -36,11 +36,21 @@ export const INITIAL: LoopState = {
   gate: null,
 }
 
-function isStage(name: string): name is Stage {
-  return (STAGES as readonly string[]).includes(name)
+// The prefix every skill the plugin ships carries before its name.
+const SKILL_PREFIX = 'ca-'
+
+/** The stage a skill's own name lights: `ca-review` lights `review`, any other name none. */
+function stageOf(name: string): Stage | null {
+  const word = name.startsWith(SKILL_PREFIX) ? name.slice(SKILL_PREFIX.length) : null
+  return word !== null && (STAGES as readonly string[]).includes(word) ? (word as Stage) : null
 }
 
-/** The skill's own name: `cantrips:implement` under the plugin `cantrips` is `implement`. */
+/** The command a stage's skill runs as: `review` is `/ca-review`. */
+export function stageCommand(stage: Stage): string {
+  return `/${SKILL_PREFIX}${stage}`
+}
+
+/** The skill's own name: `cantrips:ca-implement` under the plugin `cantrips` is `ca-implement`. */
 export function skillName(skill: string, plugin: string): string {
   const prefix = `${plugin}:`
   return skill.startsWith(prefix) ? skill.slice(prefix.length) : skill
@@ -58,16 +68,17 @@ export function reduceSkill(
   now: number,
 ): LoopState {
   const name = skillName(skill, plugin)
-  if (!isStage(name)) return { ...state, sawSkill: true, activity: name }
-  const trail = state.trail.includes(name) ? state.trail : [...state.trail, name]
-  const isHeld = state.touched !== null || state.pending.includes(name)
-  const pending = isHeld ? state.pending : [...state.pending, name]
-  return { ...state, sawSkill: true, stage: name, stageSince: now, trail, pending }
+  const stage = stageOf(name)
+  if (stage === null) return { ...state, sawSkill: true, activity: name }
+  const trail = state.trail.includes(stage) ? state.trail : [...state.trail, stage]
+  const isHeld = state.touched !== null || state.pending.includes(stage)
+  const pending = isHeld ? state.pending : [...state.pending, stage]
+  return { ...state, sawSkill: true, stage, stageSince: now, trail, pending }
 }
 
 /**
- * The trail with what the feature's files prove: a spec means `/spec` ran, tickets mean
- * `/tickets` ran, whichever session ran them. Seeded stages go first, in loop order.
+ * The trail with what the feature's files prove: a spec means `/ca-spec` ran, tickets mean
+ * `/ca-tickets` ran, whichever session ran them. Seeded stages go first, in loop order.
  */
 export function withFileTrail(state: LoopState): LoopState {
   const feature = state.feature
@@ -105,8 +116,8 @@ export function railStops(state: LoopState): RailStop[] {
   })
 }
 
-// The stages the lit ticket's work is still checked in once `/implement` resolved it.
-const REVIEW_TAIL: readonly Stage[] = ['implement', 'simplify', 'review-gate']
+// The stages the lit ticket's work is still checked in once `/ca-implement` resolved it.
+const REVIEW_TAIL: readonly Stage[] = ['implement', 'simplify', 'review']
 
 /** Whether the stage is in the review tail of the lit ticket's work. */
 export function isUnderReview(stage: Stage | null): boolean {

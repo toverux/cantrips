@@ -7,7 +7,7 @@ export type Stage =
   | 'tickets'
   | 'implement'
   | 'simplify'
-  | 'review-gate'
+  | 'review'
   | 'commit'
   | 'compound'
 
@@ -115,7 +115,7 @@ export type GateCounts = {
   held: number
 }
 
-/** A `/review-gate` run, as its state file records it. */
+/** A `/ca-review` run, as its state file records it. */
 export type GateView = {
   level: string
   mode: string

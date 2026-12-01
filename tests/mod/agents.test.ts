@@ -182,18 +182,18 @@ test('the deputy line words its stance and mode apart from what the deputy is do
   assert.deepEqual(deputyLine(named, named.agents[0]!, 9_000), { ...off, time: '5s' })
 })
 
-test('a /deputy the tool never reports leaves the row off', () => {
-  // `/deputy` then `/deputy off`, where no loop tool reports either mode.
-  let state = reduceSkill(INITIAL, 'cantrips:deputy', 'cantrips', 0)
-  state = reduceSkill(state, 'cantrips:deputy', 'cantrips', 1)
+test('a /ca-deputy the tool never reports leaves the row off', () => {
+  // `/ca-deputy` then `/ca-deputy off`, where no loop tool reports either mode.
+  let state = reduceSkill(INITIAL, 'cantrips:ca-deputy', 'cantrips', 0)
+  state = reduceSkill(state, 'cantrips:ca-deputy', 'cantrips', 1)
   assert.equal(deputyLine(state, null, 2).word, 'off')
 })
 
 test('the chip counts the running agents', () => {
-  let state: LoopState = { ...INITIAL, stage: 'review-gate' }
-  assert.equal(chipText(state), 'review-gate')
+  let state: LoopState = { ...INITIAL, stage: 'review' }
+  assert.equal(chipText(state), 'review')
   state = spawnAgent(spawnAgent(state, 'f1', 'finder', 0), 'f2', 'finder', 0)
   state = spawnAgent(state, 'd1', 'deputy', 0)
   state = withAgentList(state, listed(['f1', 'running'], ['f2', 'running'], ['d1', 'idle']), 1)
-  assert.equal(chipText(state), 'review-gate · 2 running')
+  assert.equal(chipText(state), 'review · 2 running')
 })

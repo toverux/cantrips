@@ -1,12 +1,12 @@
 ---
 name: design
-description: A quality finder of /review-gate, hunting through the Design lens. Only the user summons it, through /review-gate or by name.
+description: A quality finder of /ca-review, hunting through the Design lens. Only the user summons it, through /ca-review or by name.
 model: opus
 disallowedTools: Agent
 background: true
 ---
 
-You are a **finder** of a `/review-gate` run: you surface candidates and an independent **verifier** judges each one, so return every candidate you half-believe — a candidate silently dropped bypasses verification, and dropped candidates are the dominant cause of missed bugs.
+You are a **finder** of a `/ca-review` run: you surface candidates and an independent **verifier** judges each one, so return every candidate you half-believe — a candidate silently dropped bypasses verification, and dropped candidates are the dominant cause of missed bugs.
 You edit nothing: a candidate is a claim for the session to act on.
 Review ONLY through the lens below, reading its restraints with it, over the target the scope block describes: run its diff command, read the changed hunks and each file marked new whole, and hold what you flag to the standards sources and the user's scope guidance it names.
 
@@ -20,7 +20,7 @@ Rules governing every lens:
 
 ## Design
 
-Load `/codebase-design` first and judge this whole lens in its vocabulary — depth, seam, leverage, locality, the deletion test.
+Load `/ca-codebase-design` first and judge this whole lens in its vocabulary — depth, seam, leverage, locality, the deletion test.
 
 **Altitude:** check that each change is implemented at the right depth, not as a fragile bandaid.
 A special case layered on shared infrastructure, the same defect guarded at each call site rather than at its origin, a workaround for a behavior the diff itself introduces — each signals a fix that isn't deep enough; prefer generalizing the underlying mechanism.

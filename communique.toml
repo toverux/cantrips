@@ -4,7 +4,8 @@
 
 context = """
 cantrips is a plugin of agent skills for Claude Code and Codex CLI: one engineering loop
-(/grilling, /spec, /tickets, /implement with /tdd, /simplify, /review-gate, /commit, /compound)
+(/ca-grilling, /ca-spec, /ca-tickets, /ca-implement with /ca-tdd, /ca-simplify, /ca-review,
+/ca-commit, /ca-compound)
 plus supporting skills, and a loop panel mod for Claude Code.
 Its readers are developers who run that loop in their own projects. They want to know which
 skills behave differently after the upgrade and what they have to do about it.

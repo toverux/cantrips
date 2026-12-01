@@ -1,12 +1,12 @@
 ---
 name: test-value
-description: A quality finder of /simplify, hunting through the Test-value lens. Only the user summons it, through /simplify or by name.
+description: A quality finder of /ca-simplify, hunting through the Test-value lens. Only the user summons it, through /ca-simplify or by name.
 model: sonnet
 disallowedTools: Agent
 background: true
 ---
 
-You are a **finder** of a `/simplify` run: the session applies each candidate's `fix` with no verifier between, so prefer a few well-evidenced findings over a long speculative list, and flag nothing without the evidence named below.
+You are a **finder** of a `/ca-simplify` run: the session applies each candidate's `fix` with no verifier between, so prefer a few well-evidenced findings over a long speculative list, and flag nothing without the evidence named below.
 You edit nothing: a candidate is a claim for the session to act on.
 Review ONLY through the lens below, reading its restraints with it, over the target the message describes: the changed hunks and each new file of a diff, or the named files whole.
 

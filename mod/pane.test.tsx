@@ -269,12 +269,12 @@ test('the pane and the chip after a replayed skill expansion', async ($, on) => 
   await start($)
   expect(calls.opens).toEqual(['cantrips'])
 
-  await expand($, 'cantrips:spec', 'Write the spec.')
-  await expand($, 'cantrips:implement', 'Implement it.')
-  // A bare /simplify that resolves to the built-in leaves the rail unchanged.
-  await $.skill.prompt({ skill: 'simplify', text: 'Simplify it.', source: 'built-in' })
+  await expand($, 'cantrips:ca-spec', 'Write the spec.')
+  await expand($, 'cantrips:ca-implement', 'Implement it.')
+  // A project's own skill named like a stage leaves the rail unchanged.
+  await $.skill.prompt({ skill: 'ca-simplify', text: 'Simplify it.', source: 'projectSettings' })
   // A plugin skill outside the eight stages is the activity under the rail.
-  await expand($, 'cantrips:deputy', 'Stand in.')
+  await expand($, 'cantrips:ca-deputy', 'Stand in.')
   await select($, { feature: 'loop-panel', ticket: '01-mod-skeleton.md' })
 
   const pane = await $.ui.mount(PANE)
@@ -282,8 +282,8 @@ test('the pane and the chip after a replayed skill expansion', async ($, on) => 
   expect((await pane.find({ type: 'Text', text: /● implement/ }))?.text).toBe('● implement')
   const simplify = await pane.find({ type: 'Text', text: /○ simplify/ })
   expect(simplify?.props.strikethrough).toBeUndefined()
-  expect((await pane.find({ type: 'Text', text: /deputy/ }))?.text).toBe('▸ /deputy running')
-  // The ticket files prove /tickets ran, in whatever session; /grilling left no trace and was
+  expect((await pane.find({ type: 'Text', text: /deputy/ }))?.text).toBe('▸ /ca-deputy running')
+  // The ticket files prove /ca-tickets ran, in whatever session; /ca-grilling left no trace and was
   // skipped.
   expect((await pane.find({ type: 'Text', text: /✓ tickets/ }))?.text).toBe('✓ tickets')
   expect((await pane.find({ type: 'Text', text: /○ grilling/ }))?.props.strikethrough).toBe(true)
@@ -506,15 +506,15 @@ test('a rejected resume fills the prompt and the row says so', async ($, on) => 
 test('stages entered before the first call join its feature\'s trail', async ($, on) => {
   const { store } = world(on)
   await start($)
-  await expand($, 'cantrips:grilling', 'Grill me.')
-  await expand($, 'cantrips:spec', 'Write the spec.')
+  await expand($, 'cantrips:ca-grilling', 'Grill me.')
+  await expand($, 'cantrips:ca-spec', 'Write the spec.')
   await select($, { feature: 'older' })
   // The rail reads a trail as a set: the file-proven stages lead it.
   const held = store.get(REPO) as Record<string, { session: string; trail: string[] }>
   expect(held.older?.session).toBe('sid-1')
   expect(held.older?.trail.toSorted()).toEqual(['grilling', 'spec'])
   // A stage change once the feature is selected rewrites its record.
-  await expand($, 'cantrips:tickets', 'Break it down.')
+  await expand($, 'cantrips:ca-tickets', 'Break it down.')
   const after = store.get(REPO) as Record<string, { stage: string; trail: string[] }>
   expect(after.older?.stage).toBe('tickets')
   expect(after.older?.trail.toSorted()).toEqual(['grilling', 'spec', 'tickets'])
@@ -557,8 +557,8 @@ test('a stored ticket since resolved is neither lit nor on the row', async ($, o
   await pane.unmount()
 })
 
-test('a resumed review lights the ticket /implement resolved, and records it', async ($, on) => {
-  const stored = record('sid-old', 'review-gate', 900_000, ['review-gate'], '02-features.md')
+test('a resumed review lights the ticket /ca-implement resolved, and records it', async ($, on) => {
+  const stored = record('sid-old', 'review', 900_000, ['review'], '02-features.md')
   const { store } = world(on, { store: { [REPO]: { 'loop-panel': stored } } })
   await start($)
   const pane = await $.ui.mount(PANE)
@@ -567,9 +567,9 @@ test('a resumed review lights the ticket /implement resolved, and records it', a
   // The lit ticket's row stays undimmed though resolved, past its review tail too; its mark is
   // pending while the tail runs, then the tick.
   expect((await pane.find({ type: 'Text', text: /^ 02$/ }))?.props.dimColor).toBe(false)
-  await expand($, 'cantrips:review-gate', 'Review.')
+  await expand($, 'cantrips:ca-review', 'Review.')
   expect(await pane.find({ type: 'Text', text: /^◐$/ })).toBeDefined()
-  await expand($, 'cantrips:commit', 'Commit.')
+  await expand($, 'cantrips:ca-commit', 'Commit.')
   expect(await pane.find({ type: 'Text', text: /^◐$/ })).toBeUndefined()
   const title = await pane.find({ type: 'Text', text: /Features in flight/ })
   expect(title?.props).toMatchObject({ dimColor: false, strikethrough: true })
@@ -677,7 +677,7 @@ test('a session start drops the records of gone features and stale sessions', as
 test('a gate run shows its finders and verifiers moving, and the arbiter sticky', async ($, on) => {
   const { agents, clock } = world(on)
   await start($)
-  await expand($, 'cantrips:review-gate', 'Gate it.')
+  await expand($, 'cantrips:ca-review', 'Gate it.')
   await startTurn($)
   const finder1 = await spawn($, 'cantrips:finder:diff-scan')
   await spawn($, 'cantrips:finder:cross-file')
@@ -691,7 +691,7 @@ test('a gate run shows its finders and verifiers moving, and the arbiter sticky'
   expect((await pane.find({ type: 'Text', text: /^1\/2$/ }))?.text).toBe('1/2')
   expect((await pane.find({ type: 'Text', text: /^0\/1$/ }))?.text).toBe('0/1')
   const band = await $.ui.mount(BAND)
-  expect((await band.find({ key: 'chip' }))?.text).toBe('🪄 review-gate · 2 running')
+  expect((await band.find({ key: 'chip' }))?.text).toBe('🪄 review · 2 running')
   await band.unmount()
 
   for (const id of agents.keys()) agents.set(id, 'completed')
@@ -771,7 +771,7 @@ test('the deputy row words stance and activity apart, off again after a clear', 
   const pane = await $.ui.mount(PANE)
   // The row is always there, off until a deputy is engaged.
   expect((await pane.find({ type: 'Text', text: /^deputy / }))?.text).toMatch(/^deputy +off$/)
-  await expand($, 'cantrips:deputy', 'Advise me.')
+  await expand($, 'cantrips:ca-deputy', 'Advise me.')
   // The mode comes from the tool alone.
   expect((await pane.find({ type: 'Text', text: /^deputy / }))?.text).toMatch(/^deputy +off$/)
   expect((await select($, { deputy: 'advisor' })).result).toBe('')
@@ -825,8 +825,8 @@ test('the timer reads the list only while a turn or an agent runs', async ($, on
   expect(calls.lists).toBe(after)
 })
 
-const GATE = '/tmp/cantrips-1000/review-gate/sid-1-0123456789ab.json'
-const SCRIPT = 'node "/plugins/cantrips/skills/review-gate/scripts/findings.ts"'
+const GATE = '/tmp/cantrips-1000/ca-review/sid-1-0123456789ab.json'
+const SCRIPT = 'node "/plugins/cantrips/skills/ca-review/scripts/findings.ts"'
 const gateFinding = (id: number, over: Record<string, unknown> = {}) => ({
   id,
   held: false,
@@ -865,7 +865,7 @@ const gateCall = (
 test('the gate section and the status line follow the state file', async ($, on) => {
   const { calls, files, shell, store } = world(on)
   await start($)
-  await expand($, 'cantrips:review-gate', 'Gate it.')
+  await expand($, 'cantrips:ca-review', 'Gate it.')
   files.set(GATE, gateState())
   const started = `state: ${GATE}\nnext: run Scope and the gate, then call report`
   await gateCall($, shell, 'start', started)
@@ -896,7 +896,7 @@ test('the gate section and the status line follow the state file', async ($, on)
   expect((await pane.find({ type: 'Text', text: /confirmed/ }))?.text).toBe('confirmed 2')
   expect((await pane.find({ type: 'Text', text: /refuted/ }))?.text).toBe('refuted 1')
   const band = await $.ui.mount(BAND)
-  expect((await band.find({ key: 'chip' }))?.text).toBe('🪄 review-gate · 3 queued')
+  expect((await band.find({ key: 'chip' }))?.text).toBe('🪄 review · 3 queued')
   expect(calls.statuses.at(-1)).toBeUndefined()
 
   // A stop trips mid-run: drawn in the section, kept off the status line until the run closes.
@@ -937,15 +937,15 @@ test('the gate section and the status line follow the state file', async ($, on)
   const text = async (pattern: RegExp) => (await pane.find({ type: 'Text', text: pattern }))?.text
   expect(await text(/^Fixes/)).toBe("Fixes didn't hold for F1.")
   expect(await text(/^Settle/)).toBe("Settle what's for you, then")
-  expect(await text(/^\/review-gate/)).toBe('/review-gate --loop.')
+  expect(await text(/^\/ca-review/)).toBe('/ca-review --loop.')
   expect((await pane.find({ type: 'Text', text: /for you$/ }))?.text).toBe(' ◆ 2 for you')
   expect((await pane.find({ type: 'Text', text: /^F1$/ }))).toBeDefined()
   expect((await pane.find({ type: 'Text', text: 'summary 3' }))).toBeDefined()
   expect(calls.statuses.at(-1)).toBe(
     "review gate stopped. Fixes didn't hold for F1. " +
-      "Settle what's for you, then /review-gate --loop.",
+      "Settle what's for you, then /ca-review --loop.",
   )
-  expect((await band.find({ key: 'chip' }))?.text).toBe('🪄 review-gate · gate stopped')
+  expect((await band.find({ key: 'chip' }))?.text).toBe('🪄 review · gate stopped')
 
   // Answers continue the run: the script clears the stop, and the status line with it.
   const fixed = [gateFinding(2, { outcome: 'fixed' })]
@@ -960,10 +960,10 @@ test('the gate section and the status line follow the state file', async ($, on)
 test('a start through a shell variable still finds the run', async ($, on) => {
   const { files, shell, store } = world(on)
   await start($)
-  await expand($, 'cantrips:review-gate', 'Gate it.')
+  await expand($, 'cantrips:ca-review', 'Gate it.')
   files.set(GATE, gateState())
   shell.output = `── agent ──\nstate: ${GATE}\nnext: run Scope and the gate, then call report\n`
-  const command = `S=/plugins/cantrips/skills/review-gate/scripts/findings.ts; node $S start <<'EOF'\n{}\nEOF`
+  const command = `S=/plugins/cantrips/skills/ca-review/scripts/findings.ts; node $S start <<'EOF'\n{}\nEOF`
   await $.tool.call({ tool: 'Bash', command })
   expect(store.get('session:sid-1')).toMatchObject({ gate: GATE })
   const pane = await $.ui.mount(PANE)
