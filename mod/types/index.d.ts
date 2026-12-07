@@ -163,6 +163,8 @@ export type LoopState = {
   agents: AgentRun[]
   /** The deputy's mode as the model last reported it; null before a report. */
   deputy: DeputyMode | null
+  /** The engaged deputy's agent id: its latest spawn, cleared by a report of off. */
+  deputyId: string | null
   /** Why the engine refused to show an agent's conversation, on that agent's row. */
   viewNote: { id: string; text: string } | null
   /** The gate's state file, as the script's start call printed it; null before one was seen. */

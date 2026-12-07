@@ -23,6 +23,7 @@ function isEnded(run: AgentRun): boolean {
  * of its group while one of it has not ended, else opens the next.
  */
 export function spawnAgent(state: LoopState, id: string, role: AgentRole, now: number): LoopState {
+  if (role === 'deputy') state = { ...state, deputyId: id }
   const restarted = { status: 'pending', runningSince: now, endedAt: null, isListed: true } as const
   if (state.agents.some(run => run.id === id)) {
     const agents = state.agents.map(run => (run.id === id ? { ...run, ...restarted } : run))
@@ -60,9 +61,9 @@ export function withAgentList(
   return isChanged ? { ...state, agents } : state
 }
 
-/** The state after the model reported the deputy's mode. */
+/** The state after the model reported the deputy's mode; off lets go of the dismissed deputy. */
 export function withDeputy(state: LoopState, mode: DeputyMode): LoopState {
-  return { ...state, deputy: mode }
+  return { ...state, deputy: mode, deputyId: mode === 'off' ? null : state.deputyId }
 }
 
 /** One run of a batch: ended well, ended otherwise, or not ended. */

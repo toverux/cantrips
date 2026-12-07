@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
+import { spawnAgent, withDeputy } from '../../mod/core/agents.ts'
 import { keepList, withKeepList } from '../../mod/core/compact.ts'
 import { buildFeatureView } from '../../mod/core/feature.ts'
 import { INITIAL } from '../../mod/core/loop.ts'
@@ -48,8 +49,29 @@ const state = (over: Partial<LoopState> = {}): LoopState => ({
   ...over,
 })
 
-test('no feature selected, no keep list', () => {
-  assert.equal(keepList(state({ feature: null, gate })), null)
+test('no feature selected and no deputy engaged, no keep list', () => {
+  for (const deputy of [null, 'off'] as const) {
+    assert.equal(keepList(state({ feature: null, gate, deputy, deputyId: 'd1' })), null)
+  }
+})
+
+test('a deputy alone is kept, with the agent the next gate goes to once dispatched', () => {
+  assert.equal(
+    keepList(state({ feature: null, deputy: 'deciding' })),
+    [LEAD, '- Deputy: deciding', ASK].join('\n'),
+  )
+  assert.equal(
+    keepList(state({ feature: null, deputy: 'advisor', deputyId: 'd1' })),
+    [LEAD, '- Deputy: advisor; send the next gate to agent d1', ASK].join('\n'),
+  )
+})
+
+test('a deputy dismissed then engaged again keeps no agent until the next dispatch', () => {
+  let held = spawnAgent(state({ feature: null }), 'd1', 'deputy', 0)
+  held = withDeputy(withDeputy(withDeputy(held, 'advisor'), 'off'), 'deciding')
+  assert.equal(keepList(held), [LEAD, '- Deputy: deciding', ASK].join('\n'))
+  held = spawnAgent(held, 'd2', 'deputy', 1_000)
+  assert.match(keepList(held) ?? '', /- Deputy: deciding; send the next gate to agent d2\n/)
 })
 
 test('a waiting gate run lists its arguments, round and parked findings', () => {

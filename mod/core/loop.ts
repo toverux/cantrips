@@ -31,6 +31,7 @@ export const INITIAL: LoopState = {
   resumeNote: null,
   agents: [],
   deputy: null,
+  deputyId: null,
   viewNote: null,
   gatePath: null,
   gate: null,

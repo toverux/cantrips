@@ -89,8 +89,8 @@ deputy's rows open their conversation.
 
 A chip above the prompt, `🪄 review · 07/7 · 2 for you · 5 running`, keeps the glance when
 the pane is hidden or the terminal narrow; it opens the pane and `/cantrips` toggles it. While the
-session works on a feature, every compaction carries a keep list the mod builds from the loop's
-state.
+session works on a feature or has a deputy engaged, every compaction carries a keep list the mod
+builds from the loop's state.
 
 The pane is built from the files the loop writes, the engine's events and a tool the mod registers
 for Claude to report its feature and ticket; it reads nothing from the chat. The mod writes only its
@@ -327,7 +327,9 @@ step it picks is one you type, the session notifies you and waits for the keystr
 answer yourself stands on your answer. Ask it to advise instead and it recommends on each while you
 give every final answer. It decides broadly and hands back only what you kept: the commit, a change
 to what the feature is, anything that commits money or a third party, and a taste call your orders
-do not settle. A later `/ca-deputy` takes new orders, a switch of mode, or a dismissal.
+do not settle. Add `--retroactive` and it also takes the questions already on the table: it answers
+the ones still open and reviews the ones already answered. A later `/ca-deputy` takes new orders, a
+switch of mode, or a dismissal.
 
 ### `/ca-setup-loop`
 
@@ -490,7 +492,7 @@ manifests, a few scripts, and the loop panel's TypeScript, which Claude Code loa
 `mise run test` runs the scripts' tests and the panel's; `mise run dev:mod-preview` starts a tmux
 session that shows the panel while you edit it, and `mise run dev:mod-shot <out.png>` renders that
 pane to an image, which is how the capture above was taken. [AGENTS.md](AGENTS.md) holds the
-layout, the authoring standard and the release process, [mod/CLAUDE.md](mod/CLAUDE.md) the panel's,
+layout, the authoring standard and the release process, [mod/AGENTS.md](mod/AGENTS.md) the panel's,
 and the [roadmap](https://github.com/toverux/cantrips/issues?q=label%3Aroadmap) the deferred ideas;
 cantrips runs its own loop on itself, and [docs/agents/cantrips-loop.md](docs/agents/cantrips-loop.md)
 is the config that says how.

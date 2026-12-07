@@ -1,7 +1,7 @@
 // The keep list a compaction carries: the loop state as pointers the summarizer copies, and the
 // chat-only things it asks the summary to keep. Pure: it takes the state.
 
-import type { GateView, LoopState } from '../types'
+import type { FeatureView, GateView, LoopState } from '../types'
 import { SCRATCH, SPEC_FILE } from './feature.ts'
 import { GATE_COMMAND, modeFlag, resumeCommand } from './gate.ts'
 import { stageCommand } from './loop.ts'
@@ -13,19 +13,26 @@ const ASK =
   " the spec, a ticket or a finding, with the finding's id and the reason; what was tried and" +
   ' ruled out on this ticket; the questions still open to the user.'
 
-/** The keep list for the state; null while no feature is selected. */
+/** The keep list for the state; null while no feature is selected and no deputy engaged. */
 export function keepList(state: LoopState): string | null {
-  const feature = state.feature
-  if (feature === null) return null
+  const lines = state.feature === null ? [] : featureLines(state, state.feature)
+  if (state.deputy !== null && state.deputy !== 'off') {
+    const to = state.deputyId === null ? '' : `; send the next gate to agent ${state.deputyId}`
+    lines.push(`- Deputy: ${state.deputy}${to}`)
+  }
+  return lines.length === 0 ? null : [LEAD, ...lines, ASK].join('\n')
+}
+
+/** The feature, its stage and paths, then the gate run on it. */
+function featureLines(state: LoopState, feature: FeatureView): string[] {
   const paths = [feature.hasSpec ? SPEC_FILE : null, feature.litTicket]
     .filter(file => file !== null)
     .map(file => `${SCRATCH}/${feature.slug}/${file}`)
   const stage = state.stage === null ? '' : ` at ${stageCommand(state.stage)}`
   const where = paths.length > 0 ? `; ${paths.join(', ')}` : ''
-  const lines = [LEAD, `- ${feature.slug}${stage}${where}`]
+  const lines = [`- ${feature.slug}${stage}${where}`]
   if (state.gate !== null) lines.push(`- ${gateLine(state.gate)}`)
-  if (state.deputy !== null && state.deputy !== 'off') lines.push(`- Deputy: ${state.deputy}`)
-  return [...lines, ASK].join('\n')
+  return lines
 }
 
 /** The run: its command, target, round, phase and parked findings, then the way on. */

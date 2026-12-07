@@ -27,7 +27,7 @@ Nothing fails when one drifts, so check them yourself whenever you touch the fil
   A definition's description says who summons the role, the user through the skill that dispatches it or by name, or the skill alone where the role takes only the message it composes, since no frontmatter field keeps a plugin agent out of automatic delegation and a description that reads as an open offer gets it dispatched unasked.
   A role that dispatches no sub-agent pins `disallowedTools: Agent`, which keeps the agent listing out of its context.
   A skill's own `agents/openai.yaml` is unrelated: that is the skill's Codex sidecar, and defines no agent.
-- `mod/`: the loop panel mod, its pure core tested from `tests/mod/`; `mod/CLAUDE.md` holds its layout, reach boundary, style, tests and preview session, so read it before editing either folder or running `mise run dev:mod-preview`.
+- `mod/`: the loop panel mod, its pure core tested from `tests/mod/`; `mod/AGENTS.md` holds its layout, reach boundary, style, tests and preview session, so read it before editing either folder or running `mise run dev:mod-preview`.
 - `.claude-plugin/plugin.json` + `.codex-plugin/plugin.json`: the dual manifests; shared fields must stay identical, and the `hooks` and `types` fields are Claude-only.
 - `.claude-plugin/marketplace.json` + `.agents/plugins/marketplace.json`: the catalog files that publish this repo as an installable plugin (Claude Code takes a string `source`, Codex CLI the object form; both point at `./`).
 - `FORKS.md`: the fork divergence ledger — every upstream skill listed, forks with how they deliberately differ and a reason that stays true of the fork as it stands, the rest marked not ported; `/sync-upstream` and human readers both consult it.
@@ -65,6 +65,7 @@ Nothing fails when one drifts, so check them yourself whenever you touch the fil
    Author each closing from [flow-pointers.md](skills/ca-writing-for-agents/flow-pointers.md): every closing carries its format clause and its deputy step word for word, a closing whose first rendered step naming a skill can be `/ca-review` carries its compact hint the same way, and a gate that puts a decision to the user carries its routing clause the same way, the copies staying identical across skills as rule 5 asks for its own clause.
    The format rides in the closing because an agent closing a skill skips a read whose target holds only presentation.
    An agent cannot observe its own context level, so the compact hint conditions on the rendered step alone and is addressed to the user, who can.
+   Every ceremony output — a gate's question, a closing, a report, a deputy's reply — takes one predictable format and shape, which the skill that prints it states, so the user tells it from the session's own prose at a glance.
 4. A sibling reference file that declares what it extends or replaces must cover every path the parent skill can take — the `inline` pass included, since it reaches none of the sections a main-path declaration names.
    A declaration that names only the main path leaves the other paths running the parent's own rules, which is how a mode degrades silently at one level while reading correct at the others.
    The inverse costs as much: a brief written for a dispatched carrier holds lines addressed to one, so a fallback that runs the pass inline names what travels rather than reusing the whole prompt.
@@ -148,5 +149,4 @@ Ask first before:
 
 - Start by inspecting existing patterns: read a neighboring skill before writing a new one.
 - Before editing a file, search the roadmap for its name through `/ca-roadmap`, and propose each item whose `Adopt when` fires as a related change, for the user to include or leave.
-- CLAUDE.md here is a committed relative symlink to AGENTS.md; edit AGENTS.md, never the symlink.
 - Propose updates to this file when you notice a pattern or introduce changes that deserve to be documented for future sessions.

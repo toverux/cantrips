@@ -78,7 +78,7 @@ import { LOOP_TOOL, findTicket, readCall } from '../core/tool.ts'
 
 const PANE = 'cantrips'
 const TITLE = 'cantrips'
-// Nord (https://www.nordtheme.com); what each shade means is the style guide in mod/CLAUDE.md.
+// Nord (https://www.nordtheme.com); what each shade means is the style guide in mod/AGENTS.md.
 const NORD = {
   frostCyan: '#88C0D0',
   frostBlue: '#81A1C1',
@@ -115,11 +115,11 @@ const TOOL = new RegExp(`^mcp__cantrips__${LOOP_TOOL.name}$`)
 
 // What a clear, a resume or a fork resets: the conversation it starts may hold agents and a deputy
 // the module never saw.
-const UNSEEN_AGENTS = { agents: [], deputy: null, viewNote: null }
+const UNSEEN_AGENTS = { agents: [], deputy: null, deputyId: null, viewNote: null }
 
 // Change the tag when LoopState's fields or the values they admit change: an earlier version's
 // value outlives a reload and is then declined.
-const loop = atom({ plugin: 'cantrips', key: 'loop' } as const, INITIAL, { shape: 'loop-9' })
+const loop = atom({ plugin: 'cantrips', key: 'loop' } as const, INITIAL, { shape: 'loop-10' })
 
 export const register: Register = on => {
   const live: Live = { tick: null, isTurnRunning: false }
