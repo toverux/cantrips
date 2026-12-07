@@ -1,5 +1,12 @@
 # Changelog
 
+## [6.1.0](https://github.com/toverux/cantrips/compare/v6.0.0...v6.1.0) (2026-12-07)
+
+
+### Features
+
+* **deputy:** keep the deputy through a compaction, and hand it past questions only on --retroactive ([b9bb2c5](https://github.com/toverux/cantrips/commit/b9bb2c513d1920f7ae95a82609a70997ecc97ef0)), closes [#72](https://github.com/toverux/cantrips/issues/72) [#73](https://github.com/toverux/cantrips/issues/73)
+
 ## [6.0.0](https://github.com/toverux/cantrips/compare/v5.1.1...v6.0.0) (2026-12-01)
 
 
