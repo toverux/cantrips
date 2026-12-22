@@ -9,6 +9,20 @@ The plugin also ships a Claude Code mod, the loop panel under `mod/`: a pane bes
 The repository **is** the plugin: the manifests, the skills tree, the mod, and the catalog files that publish it all sit at the root, and an install copies the whole checkout.
 Everything else here (`docs/`, this file) therefore rides along into an install; keep it small and keep nothing secret in it.
 
+## North star
+
+cantrips exists to lower the stress of working with agents.
+That work exhausts in three ways: high-level decisions pile up, an agent's output buries its signal in noise, and a user who switches projects often no longer knows precisely where each one stands.
+Weigh every change to a skill, a ceremony or the panel by what it costs the user's attention, and between two designs that both work, take the one that asks less of it.
+Two rules of that kind, as examples and not the boundary:
+
+- A ceremony always takes the same format, defined in advance, as rule 3 below asks.
+  A new or changed format is shown to the user as it will render, and iterated on with them down to the character and the line break.
+- A loop stage leaves no work "for later" on its own: the user is told what is put off, and asked for their input at the right time, in the right form.
+
+Issue #139 pools the stress points known so far, indexed by skill: a pool to pick from, never a plan to carry out whole.
+When your work touches a skill or subject it names, take the items in reach; then comment on the issue with what you did for which item, and edit its body, removing an item once solved and adding one you met.
+
 ## There is no build
 
 This repository is content, not code: no dependencies, no package manager, no build, no lint step, and no tests but those of the scripts skills ship, such as `skills/ca-review/scripts/findings.test.ts` over the script `/ca-review` reports through, and those of the mod.
