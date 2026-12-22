@@ -21,7 +21,7 @@ Two rules of that kind, as examples and not the boundary:
 - A loop stage leaves no work "for later" on its own: the user is told what is put off, and asked for their input at the right time, in the right form.
 
 Issue #139 pools the stress points known so far, indexed by skill: a pool to pick from, never a plan to carry out whole.
-When your work touches a skill or subject it names, take the items in reach; then comment on the issue with what you did for which item, and edit its body, removing an item once solved and adding one you met.
+The last section says what a change owes it.
 
 ## There is no build
 
@@ -80,6 +80,7 @@ Nothing fails when one drifts, so check them yourself whenever you touch the fil
    The format rides in the closing because an agent closing a skill skips a read whose target holds only presentation.
    An agent cannot observe its own context level, so the compact hint conditions on the rendered step alone and is addressed to the user, who can.
    Every ceremony output — a gate's question, a closing, a report, a deputy's reply — takes one predictable format and shape, which the skill that prints it states, so the user tells it from the session's own prose at a glance.
+   A new output rides the message that ends a turn, a round or a closing: what an agent is asked to print while it works is skipped, whatever the wording.
 4. A sibling reference file that declares what it extends or replaces must cover every path the parent skill can take — the `inline` pass included, since it reaches none of the sections a main-path declaration names.
    A declaration that names only the main path leaves the other paths running the parent's own rules, which is how a mode degrades silently at one level while reading correct at the others.
    The inverse costs as much: a brief written for a dispatched carrier holds lines addressed to one, so a fallback that runs the pass inline names what travels rather than reusing the whole prompt.
@@ -115,6 +116,8 @@ Nothing fails when one drifts, so check them yourself whenever you touch the fil
     A probe of whether an agent reaches a skill loads a copy of the checkout with `--plugin-dir`, since a skill copied into the temp directory is read as a file and proves no routing.
     Such a probe may open on the skill's slash command, which then loads the skill as a real run does.
     An agent definition is probed the same way, since `--plugin-dir` loads the plugin's agents too, its roles' transcripts read from `~/.claude/projects/<cwd-slug>/<session>/subagents/`.
+    A role runs on another model by editing its pin in that copy, since `CLAUDE_CODE_SUBAGENT_MODEL` does not outrank a definition's frontmatter.
+    A rule of this file is probed in a throwaway copy of the checkout instead, the user's commands replayed, its tracker-write mark unset and its push disabled.
     Dissect the transcript (`--output-format stream-json --verbose`) as well as the answer: every call, read, resent input and token spent is behaviour the skill caused, and a skill that reaches the right answer the long way still fails.
     A gate run over skill prose reviews wording, and wording always yields another finding.
 
@@ -163,4 +166,15 @@ Ask first before:
 
 - Start by inspecting existing patterns: read a neighboring skill before writing a new one.
 - Before editing a file, search the roadmap for its name through `/ca-roadmap`, and propose each item whose `Adopt when` fires as a related change, for the user to include or leave.
+- Before a task changes a skill, an agent definition or the panel, a grilling or a spec of that change included, read the items #139's index lists for what it touches: a question or recommendation that settles one names it by its ID.
+  The message that closes each stage of that task, a grilling's or a spec's closing as an implementation's report, carries this block above its flow pointer, every such item on it once:
+
+  ```
+  🧭 **North star** · #139 on <the skills touched>
+
+  - **<ID>** · <the item's title> — **<taken | taken in part | left>**: <what the change does for it, or why it does nothing, in a clause>.
+  - Left, outside this change: <the other IDs>.
+  ```
+
+  Once the change lands, comment on #139 with what you did for which item, and edit its body, removing an item once solved and adding one you met.
 - Propose updates to this file when you notice a pattern or introduce changes that deserve to be documented for future sessions.
