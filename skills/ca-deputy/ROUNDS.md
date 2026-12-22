@@ -25,6 +25,15 @@ Not the transcript, not skill bodies, not exploration reports or working notes.
 Send the deputy what the skill would have put to the user, as the skill would have put it — a closing's choice with each step's condition and what the session knows of it — and nothing the skill would not have put to the user.
 Where the user answered a round themselves since the last message, open with their answers, labelled `User:`: they stand for that round, and the delegation holds.
 
+Once a numbered round is sent to a deciding deputy, the message that ends your turn is the list of its questions, each in the one plain line the recap will reuse:
+
+```
+🗳️ **Asked your deputy** · 2 questions
+
+- Q4 · <the question, in one short plain line>
+- Q5 · <the question>
+```
+
 Print the reply verbatim in a fenced code block, its fence longer than any backtick run inside, under a one-line header, `**Deputy** — <the round or gate>`, then act on it:
 
 - `Qn — <answer>` is the answer, as the user's would have been; a closing's reply names the step to render.
@@ -36,3 +45,27 @@ Print the reply verbatim in a fenced code block, its fence longer than any backt
 In advisor mode the user gives every final answer: print the deputy's reply as above, then each question in the skill's format with one answer in its recommendation slot, so a bare "yes" accepts what stands on screen, the question's closing line worded for that answer, and wait for the user before taking any of it, a closing's chosen step included, notified where the harness has a tool for it.
 The slot holds the deputy's answer to that question verbatim; a `your call` line, or an agreement that states no answer, puts the session's recommendation there instead, which otherwise travels to the deputy and is never rendered.
 Advisor mode changes who gives the final answer and not what `--loop` or `--fsd` waits on: under `--fsd` the deputy's reply still reaches `answers`, as in deciding mode.
+
+## An interview's end
+
+Where the deputy decided a question no recap has shown yet, the message that closes a `/ca-grilling` interview, or closes the skill it hands back to, opens with the recap, its closing following as the skill says:
+
+```
+🗳️ **Decided for you** · 2 questions · look at Q2
+
+Q1 · <the question, in one short plain line>
+➡️ <the decision, in one short plain line>
+
+Q2 · <the question>
+➡️ **<a decision that could surprise the user>**
+
+Q3 · <a question the user answered> (you)
+➡️ <the decision>
+
+Name a number to change it.
+```
+
+It lists every question since the last recap, the header counting only the deputy's, each decision as it finally stands and in words, never an option's letter.
+Bold the few decisions the user is likeliest to question, and name them in the header; a recap with none is rare.
+
+Where the user changes a decision, the questions that reopens are put to them in advisor mode; the earlier mode returns once none is open.

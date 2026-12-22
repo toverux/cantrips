@@ -186,7 +186,8 @@ authoritative source. 🧑 you type it; 🤖 the agent loads it on its own when 
 prerequisites are settled, numbered and each with a recommended answer. Facts are looked up in the
 environment, a fact living in external docs routes to `/ca-research`, and _decisions_ are yours. It
 closes when the frontier is empty, pointing at `/ca-spec` for feature-sized outcomes or
-`/ca-implement` for small fixes.
+`/ca-implement` for small fixes. Where a deputy answered, it closes on a recap of every question and
+its decision, the surprising ones in bold; change one, and any question it reopens comes to you.
 
 ### `/ca-spec`
 

@@ -1,7 +1,7 @@
 ---
 name: ca-grilling
 description: Grill the user relentlessly about a plan, decision, or idea. Use when the user wants to be grilled about a plan, wants a decision stress-tested, or when requirements are fuzzy before a spec is written.
-version: 3.0.0
+version: 3.1.0
 source: mattpocock/skills@1.3.2 (grilling)
 ---
 
@@ -42,8 +42,9 @@ Finding _facts_ is your job, never the user's. When a frontier question needs a 
 ## Closing
 
 The session is done when the frontier is empty: every branch of the decision tree visited, nothing left silently assumed.
+Where a deputy decided any question, the close, this skill's or the invoking skill's, opens with the recap in [ROUNDS.md](../ca-deputy/ROUNDS.md).
 Where another skill invoked this interview, hand back to it there — the close belongs to whichever skill owns the flow.
-Otherwise close with a single sentence stating that shared understanding is reached — no summary — then recommend the next step as a flow pointer (the message's final paragraph, a blockquote in full italics opening `Next:` — or `Next steps:` over one bullet per pointer — each pointer naming its skill the way this skill was itself invoked, same prefix and namespace, and ending in a one-clause rationale after an em dash) — a **choice**, rendering the step whose condition holds — and wait for the user's go-ahead:
+Otherwise close with a single sentence stating that shared understanding is reached — no other summary — then recommend the next step as a flow pointer (the message's final paragraph, a blockquote in full italics opening `Next:` — or `Next steps:` over one bullet per pointer — each pointer naming its skill the way this skill was itself invoked, same prefix and namespace, and ending in a one-clause rationale after an em dash) — a **choice**, rendering the step whose condition holds — and wait for the user's go-ahead:
 
 - `/ca-spec` (user-invoked) when the outcome is a feature worth a written contract — in this session, since it synthesizes the interview; implementation then starts fresh.
 - `/ca-implement` (user-invoked) directly when it's a small fix that needs no spec — in this session, which already carries the context.
