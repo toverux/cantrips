@@ -80,6 +80,8 @@ Nothing fails when one drifts, so check them yourself whenever you touch the fil
    The format rides in the closing because an agent closing a skill skips a read whose target holds only presentation.
    An agent cannot observe its own context level, so the compact hint conditions on the rendered step alone and is addressed to the user, who can.
    Every ceremony output — a gate's question, a closing, a report, a deputy's reply — takes one predictable format and shape, which the skill that prints it states, so the user tells it from the session's own prose at a glance.
+   State in words any rule a format's example only shows, such as what a count includes.
+   To have an agent mark some items of a list, rank them ("the few the user is likeliest to question"), since a condition each item must meet often marks none.
    A new output rides the message that ends a turn, a round or a closing: what an agent is asked to print while it works is skipped, whatever the wording.
 4. A sibling reference file that declares what it extends or replaces must cover every path the parent skill can take — the `inline` pass included, since it reaches none of the sections a main-path declaration names.
    A declaration that names only the main path leaves the other paths running the parent's own rules, which is how a mode degrades silently at one level while reading correct at the others.
