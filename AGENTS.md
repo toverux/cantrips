@@ -178,5 +178,6 @@ Ask first before:
   - Left, outside this change: <the other IDs>.
   ```
 
-  Once the change lands, comment on #139 with what you did for which item, and edit its body, removing an item once solved and adding one you met.
+  Once the change lands, comment on #139 with what you did for which item: the comment is the only place that says it.
+  Then edit its body, which holds only what still stands: delete an item once solved, cut a part-solved one down to the problem that remains, as if the solved part had never been listed, and add one you met.
 - Propose updates to this file when you notice a pattern or introduce changes that deserve to be documented for future sessions.
