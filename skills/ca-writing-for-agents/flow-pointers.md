@@ -48,5 +48,5 @@ Compact the conversation before the gate.
 
 > _Next steps:_
 >
-> - _`/cantrips:ca-review medium --fix` (user-invoked) — hunts bugs in the fix before the commit._
+> - _`/cantrips:ca-review medium` (user-invoked) — hunts bugs in the fix before the commit._
 > - _`/cantrips:ca-commit` (user-invoked) — once the gate stands._
