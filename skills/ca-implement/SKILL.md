@@ -3,7 +3,7 @@ name: ca-implement
 description: Implement a spec or a single ticket, driving TDD at the seams agreed in the spec.
 argument-hint: '[spec or ticket; blank asks]'
 disable-model-invocation: true
-version: 2.0.1
+version: 2.0.2
 source: mattpocock/skills@1.3.2 (implement)
 ---
 
@@ -27,7 +27,7 @@ The spec itself stays as published: `/ca-commit` asks the user about closing a c
 Done when every criterion is verified, the ticket (if any) is resolved, and the full suite passes → close with a flow pointer (the message's final paragraph, a blockquote in full italics opening `Next:` — or `Next steps:` over one bullet per pointer — each pointer naming its skill the way this skill was itself invoked, same prefix and namespace, and ending in a one-clause rationale after an em dash) naming the review tail, a **chain** rendered whole and in order, all in this session with the working diff as context:
 
 - `/ca-simplify` (user-invoked) — an optional quality pass, rendered as the command to type with one `proof-test:<path>` token per proving test of the whole run and bare where the run has none: a proving test is a `/ca-tdd` test at an agreed seam or a test the agent wrote or changed and ran to tick a criterion, so a test never run for proof, a pre-existing test that merely passed, and a criterion verified by hand name none.
-- `/ca-review <level>` (user-invoked) — suggest `low` for a trivial or mechanical diff, `high` for a large, cross-cutting, or risky one, `medium` otherwise; the command names the level and no flag, the mode being the user's to pick.
+- `/ca-review <level>` (user-invoked) — suggest `low` for a trivial or mechanical diff, `high` for a large, cross-cutting, or risky one, `medium` otherwise; nothing follows the level: the gate reviews every uncommitted change, in the mode the user picks.
 - `/ca-commit` (user-invoked) — once the gate stands.
 
 Where this session engaged a deputy through `/ca-deputy` and has not dismissed it, a choice is put to the deputy as [ROUNDS.md](../ca-deputy/ROUNDS.md) says and rendered as the one step it chose, any other closing is rendered as written, and each rendered step that names a skill is then taken: one marked `(user-invoked)` by notifying the user where the harness has a tool for it and waiting for them to type it, any other by invoking it, notifying nobody.

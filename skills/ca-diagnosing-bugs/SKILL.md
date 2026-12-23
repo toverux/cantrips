@@ -1,7 +1,7 @@
 ---
 name: ca-diagnosing-bugs
 description: Diagnosis loop for hard bugs and performance regressions. Use when the user says "diagnose"/"debug this", or reports something broken/throwing/failing/slow.
-version: 2.0.1
+version: 2.0.2
 source: mattpocock/skills@1.3.2 (diagnosing-bugs)
 ---
 
@@ -148,7 +148,7 @@ Required before declaring done:
 
 Bug fixed → close with a flow pointer (the message's final paragraph, a blockquote in full italics opening `Next:` — or `Next steps:` over one bullet per pointer — each pointer naming its skill the way this skill was itself invoked, same prefix and namespace, and ending in a one-clause rationale after an em dash), a **chain** rendered whole and in order, all in this session:
 
-- `/ca-review <level>` (user-invoked) the fix — suggest `low` for a trivial or mechanical diff, `high` for a large, cross-cutting, or risky one, `medium` otherwise; the command names the level and no flag, the mode being the user's to pick.
+- `/ca-review <level>` (user-invoked) the fix — suggest `low` for a trivial or mechanical diff, `high` for a large, cross-cutting, or risky one, `medium` otherwise; nothing follows the level: the gate reviews every uncommitted change, in the mode the user picks.
 - `/ca-commit` (user-invoked), stating the winning hypothesis in the commit message — its opening `/ca-compound` scan is where the root cause, the gotchas, and what didn't work become a durable learning, a `docs/solutions/` entry where that store is enabled.
 
 Where the first rendered step that names a skill is `/ca-review`, precede the blockquote with a paragraph of its own recommending that the user compact the conversation first.
