@@ -1,0 +1,19 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>A review report</title>
+<link rel="stylesheet" href="term.css">
+<!-- What skills/ca-review/scripts/findings.ts printed for three sample findings and a refuted one,
+     with lines wrapped as a terminal 78 columns wide would. -->
+<main class="art"><div class="you">/ca-review low</div><div class="reply">🐛 correctness · 🧹 quality · 🤔 unconfirmed
+
+- <b>F1</b> 🐛 <code>src/limiter.ts:42</code>: The window resets on every request, so the
+  limit never trips
+  → A client sending 1000 requests a second is never limited
+- <b>F2</b> 🐛🤔 <code>src/limiter.ts:51</code>: Two requests arriving together can both take
+  the last slot
+  → A burst goes over the limit by a few requests
+- <b>F3</b> 🧹 reuse <code>src/limiter.ts:58</code>: parseWindow duplicates the duration
+  parser in src/config.ts
+  → Two parsers drift apart
+
+Kept 2 correctness, 1 quality · 1 verifier (by file)</div></main>

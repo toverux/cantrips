@@ -1,0 +1,199 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>The cantrips loop</title>
+<link rel="stylesheet" href="theme.css">
+<style>
+  .art {
+    --edge: 20px;
+    --column: calc((100% - 2 * var(--edge)) / 5);
+    padding: 20px 0 28px;
+  }
+
+  /* The deputy spans the rail: it can answer at every stage. */
+  .deputy {
+    display: flex;
+    align-items: baseline;
+    justify-content: center;
+    gap: 10px;
+    margin: 0 var(--edge) 32px;
+    padding: 8px 12px;
+    border: 1.5px dashed var(--oncall);
+    border-radius: 8px;
+    font-size: 15px;
+    color: var(--muted);
+  }
+
+  .deputy code {
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--oncall);
+  }
+
+  .rail {
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    padding: 0 var(--edge);
+  }
+
+  /* The line the stations sit on, from the first station's centre to the last's. */
+  .rail::before {
+    content: '';
+    position: absolute;
+    z-index: 1;
+    top: 42px;
+    left: calc(var(--edge) + var(--column) / 2);
+    right: calc(var(--edge) + var(--column) / 2);
+    height: 3px;
+    background: var(--line);
+    border-radius: 2px;
+  }
+
+  .stage {
+    --halo: var(--surface);
+    position: relative;
+    z-index: 2;
+    grid-row: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+  }
+
+  .verb {
+    height: 24px;
+    font-size: 17px;
+    font-weight: 700;
+    letter-spacing: 0.01em;
+  }
+
+  .dot {
+    width: 18px;
+    height: 18px;
+    margin: 11px 0 14px;
+    border-radius: 50%;
+    background: var(--color);
+    box-shadow: 0 0 0 5px var(--halo);
+  }
+
+  .stage code {
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 1.55;
+    color: var(--color);
+    white-space: nowrap;
+  }
+
+  .plan { --color: var(--name); grid-column: 1; }
+  .build { --color: var(--live); grid-column: 2; }
+  .review { --color: var(--waits); grid-column: 3; }
+  .remember { --color: var(--memory); grid-column: 4; }
+  .commit { --color: var(--done); grid-column: 5; }
+
+  /* Remember rides with Commit: one card holds both, and its station is hollow, being optional. */
+  .pair {
+    grid-area: 1 / 4 / 3 / 6;
+    margin: -14px 4px -12px;
+    background: var(--raised);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+  }
+
+  .remember,
+  .commit {
+    --halo: var(--raised);
+  }
+
+  .together {
+    position: relative;
+    z-index: 2;
+    grid-area: 2 / 4 / 3 / 6;
+    /* Up into the line Plan's second command leaves empty in these columns. */
+    margin-top: -12px;
+    font-size: 14px;
+    line-height: 1.45;
+    text-align: center;
+    color: var(--muted);
+  }
+
+  .together code {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text);
+  }
+
+  .remember .dot {
+    background: var(--raised);
+    border: 3px solid var(--color);
+  }
+
+  /* The way back: out of Remember, under the rail, into Plan. */
+  .back {
+    position: relative;
+    height: 40px;
+    margin: 13px calc(var(--edge) + var(--column) * 1.5) 0 calc(var(--edge) + var(--column) / 2);
+    border: 2px dashed var(--memory);
+    border-top: 0;
+    border-radius: 0 0 16px 16px;
+  }
+
+  .back::before {
+    content: '';
+    position: absolute;
+    top: -7px;
+    left: -8px;
+    border: 7px solid transparent;
+    border-top: 0;
+    border-bottom: 10px solid var(--memory);
+  }
+
+  .back span {
+    position: absolute;
+    bottom: -11px;
+    left: 50%;
+    transform: translateX(-50%);
+    padding: 0 12px;
+    background: var(--surface);
+    font-size: 15px;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+</style>
+
+<main class="art">
+  <div class="deputy">
+    <code>/ca-deputy</code>
+    <span>a second agent that answers each stage's questions for you</span>
+  </div>
+  <div class="rail">
+    <div class="pair"></div>
+    <div class="stage plan">
+      <div class="verb">Plan</div>
+      <div class="dot"></div>
+      <code>/ca-grilling</code>
+      <code>/ca-spec</code>
+    </div>
+    <div class="stage build">
+      <div class="verb">Build</div>
+      <div class="dot"></div>
+      <code>/ca-implement</code>
+    </div>
+    <div class="stage review">
+      <div class="verb">Review</div>
+      <div class="dot"></div>
+      <code>/ca-review</code>
+    </div>
+    <div class="stage remember">
+      <div class="verb">Remember</div>
+      <div class="dot"></div>
+      <code>/ca-compound</code>
+    </div>
+    <div class="stage commit">
+      <div class="verb">Commit</div>
+      <div class="dot"></div>
+      <code>/ca-commit</code>
+    </div>
+    <div class="together"><code>/ca-commit</code> runs Remember first,<br>when there is something to keep</div>
+  </div>
+  <div class="back"><span>what it learned is read back next time</span></div>
+</main>

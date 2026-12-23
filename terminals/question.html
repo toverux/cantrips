@@ -1,0 +1,13 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>A round of questions</title>
+<link rel="stylesheet" href="term.css">
+<main class="art"><div class="you">/ca-grilling add rate limiting to the public API</div><div class="reply">❓ <b>Q1</b> - <b>Limit key</b>: Do we limit per API key, or per IP address?
+
+➡️ Per API key. One IP address can front many customers.
+
+<span class="dim">────────────────────────────────────────</span>
+
+❓ <b>Q2</b> - <b>Over the limit</b>: Do we reject the request, or queue it?
+
+➡️ Reject with a 429 and a Retry-After header. A queue hides the overload.</div><div class="you">Q1 yes. Q2 yes, and log each rejection.</div></main>

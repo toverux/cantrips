@@ -1,0 +1,125 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>The review gate</title>
+<link rel="stylesheet" href="theme.css">
+<style>
+  .art {
+    padding: 22px;
+  }
+
+  .steps {
+    display: grid;
+    grid-template-columns: 1fr 30px 1fr 30px 1fr;
+    align-items: stretch;
+  }
+
+  .step {
+    padding: 16px 18px 18px;
+    background: var(--raised);
+    border: 1px solid var(--border);
+    border-top: 3px solid var(--color);
+    border-radius: 8px;
+  }
+
+  .label {
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--color);
+  }
+
+  .headline {
+    margin: 5px 0 14px;
+    font-size: 18px;
+    font-weight: 700;
+  }
+
+  .arrow {
+    align-self: center;
+    justify-self: center;
+    font-size: 22px;
+    color: var(--line);
+  }
+
+  .find { --color: var(--name); }
+  .verify { --color: var(--waits); }
+  .report { --color: var(--done); }
+
+  .rows {
+    display: grid;
+    gap: 9px;
+    font-size: 16px;
+  }
+
+  .rows div {
+    display: flex;
+    align-items: baseline;
+    gap: 9px;
+  }
+
+  .rows b {
+    flex: none;
+    width: 24px;
+    text-align: center;
+    color: var(--color);
+  }
+
+  .rows small {
+    margin-left: auto;
+    font-size: 14px;
+    color: var(--muted);
+  }
+
+  .rows .dropped span {
+    color: var(--muted);
+    text-decoration: line-through;
+  }
+
+  .rows .dropped b {
+    color: var(--muted);
+  }
+
+  .note {
+    margin-top: 14px;
+    font-size: 14px;
+    line-height: 1.45;
+    color: var(--muted);
+  }
+</style>
+
+<main class="art">
+  <div class="steps">
+    <div class="step find">
+      <div class="label">Find</div>
+      <div class="headline">9 finders at once</div>
+      <div class="rows">
+        <div><b>4</b><span>hunt bugs</span></div>
+        <div><b>5</b><span>judge quality</span></div>
+      </div>
+      <div class="note">Each holds one concern.</div>
+    </div>
+    <div class="arrow">→</div>
+    <div class="step verify">
+      <div class="label">Verify</div>
+      <div class="headline">Each one checked</div>
+      <div class="rows">
+        <div><b>✓</b><span>Confirmed</span><small>kept</small></div>
+        <div><b>~</b><span>Plausible</span><small>kept</small></div>
+        <div class="dropped"><b>✕</b><span>Refuted</span><small>dropped</small></div>
+      </div>
+      <div class="note">By a separate agent.</div>
+    </div>
+    <div class="arrow">→</div>
+    <div class="step report">
+      <div class="label">Report</div>
+      <div class="headline">Ranked and capped</div>
+      <div class="rows">
+        <div><b>1</b><span>Bugs before quality</span></div>
+        <div><b>2</b><span>Confirmed first</span></div>
+        <div><b>≤8</b><span>findings by default</span></div>
+      </div>
+      <div class="note">The rest are yours to ask for.</div>
+    </div>
+  </div>
+</main>

@@ -1,0 +1,87 @@
+/* A reply as Claude Code draws it in a terminal: the prompt the user typed on a band, the answer
+   under a bullet, Markdown rendered as the terminal renders it. One dark variant serves both of
+   GitHub's themes, as a terminal capture would. 720px wide at 14px holds 78 columns. */
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  background: transparent;
+}
+
+.art {
+  width: 720px;
+  padding: 16px 0 18px;
+  background: #1e1e1e;
+  border: 1px solid #3d444d;
+  border-radius: 10px;
+  font: 14px/1.6 'Fira Code', monospace;
+  font-variant-ligatures: none;
+  color: #d8dee9;
+  white-space: pre;
+  overflow: hidden;
+}
+
+/* What the user typed. */
+.you {
+  margin: 0 0 10px;
+  padding: 3px 22px;
+  background: #2b2b2b;
+  color: #eceff4;
+}
+
+.you::before {
+  content: '> ';
+  color: #7b8496;
+}
+
+.reply + .you {
+  margin-top: 12px;
+}
+
+/* What came back: a bullet, then the text hanging two columns in. */
+.reply {
+  position: relative;
+  padding: 0 22px 0 calc(22px + 2ch);
+}
+
+.reply::before {
+  content: '●';
+  position: absolute;
+  left: 22px;
+  color: #eceff4;
+}
+
+b {
+  font-weight: 600;
+  color: #eceff4;
+}
+
+code {
+  font: inherit;
+  color: #81a1c1;
+}
+
+i {
+  font-style: italic;
+}
+
+.dim {
+  color: #7b8496;
+}
+
+/* A blockquote: a bar, the text dim and italic. */
+.quote {
+  display: block;
+  padding-left: 2ch;
+  border-left: 3px solid #4c566a;
+  font-style: italic;
+  color: #a7b0c0;
+}
+
+.quote code {
+  font-style: normal;
+}

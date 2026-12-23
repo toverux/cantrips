@@ -1,0 +1,62 @@
+/* The card every diagram sits on, in GitHub's light and dark surfaces, accents from the Nord
+   palette the loop panel draws with. Each variant carries its own background, so an image shown on
+   the wrong theme stays legible. Sizes are CSS pixels at the 800px the README displays them at; no
+   text goes under 13px, since a phone halves it. */
+
+:root {
+  --surface: #f6f8fa;
+  --border: #d1d9e0;
+  --text: #1f2328;
+  --muted: #59636e;
+  --line: #afb8c1;
+  --raised: #ffffff;
+  --live: #1b7f96;
+  --done: #4a7a2c;
+  --memory: #a8562a;
+  --waits: #8a4f85;
+  --name: #3f6aa3;
+  --oncall: #8a6914;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --surface: #151b23;
+    --border: #3d444d;
+    --text: #f0f6fc;
+    --muted: #9198a1;
+    --line: #656c76;
+    --raised: #212830;
+    --live: #88c0d0;
+    --done: #a3be8c;
+    --memory: #d08770;
+    --waits: #b48ead;
+    --name: #81a1c1;
+    --oncall: #ebcb8b;
+  }
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  background: transparent;
+  font-family: Inter, 'Adwaita Sans', sans-serif;
+  color: var(--text);
+  -webkit-font-smoothing: antialiased;
+}
+
+.art {
+  width: 800px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+code,
+.mono {
+  font-family: 'Fira Code', monospace;
+  font-variant-ligatures: none;
+}
