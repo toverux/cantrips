@@ -14,6 +14,43 @@ export function agentRole(type: string, plugin: string): AgentRole | null {
   return name === 'verifier' || name === 'arbiter' || name === 'deputy' ? name : null
 }
 
+// What each skill that dispatches roles offers the model, as the agent types under the plugin's
+// scope; a trailing colon takes every type of the folder.
+const DISPATCHES: Record<string, readonly string[]> = {
+  'ca-review': ['finder:', 'verifier', 'arbiter'],
+  'ca-simplify': [
+    'finder:reuse',
+    'finder:simplification',
+    'finder:efficiency',
+    'finder:test-value',
+  ],
+  'ca-deputy': ['deputy'],
+}
+
+/** The state once a skill loaded: the roles it dispatches join the ones offered. */
+export function offerSkill(state: LoopState, skill: string, plugin: string): LoopState {
+  return withOffered(state, DISPATCHES[skillName(skill, plugin)] ?? [])
+}
+
+/** The state once a call named one of the plugin's roles, which offers that role alone. */
+export function offerNamed(state: LoopState, type: string, plugin: string): LoopState {
+  return agentRole(type, plugin) === null ? state : withOffered(state, [skillName(type, plugin)])
+}
+
+function isOffered(state: LoopState, name: string): boolean {
+  return state.offered.some(one => (one.endsWith(':') ? name.startsWith(one) : name === one))
+}
+
+function withOffered(state: LoopState, types: readonly string[]): LoopState {
+  const added = types.filter(type => !isOffered(state, type))
+  return added.length === 0 ? state : { ...state, offered: [...state.offered, ...added] }
+}
+
+/** Whether a role of the plugin stays out of the model's agent listing; no other type does. */
+export function isWithheld(state: LoopState, type: string, plugin: string): boolean {
+  return agentRole(type, plugin) !== null && !isOffered(state, skillName(type, plugin))
+}
+
 function isEnded(run: AgentRun): boolean {
   return ENDED.includes(run.status)
 }

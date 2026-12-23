@@ -13,10 +13,13 @@ The plugin's one hooks module: a pane beside the chat that shows the loop, a ban
 
 ## Reach
 
-The mod's reach is a stated boundary: it reads files, listens to events, draws, and acts on the session only in answer to a press, but for the keep list it adds to a compaction's instructions; it writes only its own store, registers no permission-deciding hook, fetches nothing, answers no tool call but its own tool's without passing it on, and writes no file in the user's tree.
+The mod's reach is a stated boundary: it reads files, listens to events, draws, and acts on the session only in answer to a press, but for the keep list it adds to a compaction's instructions and the plugin's own roles it keeps out of the model's agent listing; it writes only its own store, registers no permission-deciding hook, fetches nothing, answers no tool call but its own tool's without passing it on, and writes no file in the user's tree.
+The roles under `agents/` stay out of that listing (`agent.offer`) until a skill that dispatches them loads, or a call names one, so a session that runs no gate pays nothing for them.
+`DISPATCHES` in `mod/core/agents.ts` says which skill offers which roles: a skill that starts dispatching a role is added there, and a role no skill offers fails `tests/mod/agents.test.ts`.
+The offered roles live in the session's record, so a resume or an in-session fork offers them again and a clear withholds them; a hook that fails, or a harness without the mod, lists every role.
 The keep list (`mod/core/compact.ts`) rides every compaction of the main conversation while a feature is selected or a deputy engaged, after any instructions typed, since an auto-compaction takes no argument: the feature's paths, its stage, the gate run with every parked finding and, until a `--loop` run is green, the command that continues it, the deputy's mode and the agent the next gate goes to, and an ask for what only the chat holds.
-`claude plugin validate .` lists every engine call the module makes, which is how a reviewer checks the boundary; every hook but the Pane render, which returns its tree, and the `/cantrips` command and the loop tool, which answer their own runs and calls, passes its event on, and a guard that trips passes it on too, since the engine unloads every user-installed mod after repeated worker crashes.
-The mod API is early access and moves between releases: README states the Claude Code version the mod needs, and a move that breaks the module is a `fix` release.
+`claude plugin validate .` lists every engine call the module makes, which is how a reviewer checks the boundary; every hook but the Pane render, which returns its tree, the `agent.offer` one where it withholds a role, and the `/cantrips` command and the loop tool, which answer their own runs and calls, passes its event on, and a guard that trips passes it on too, since the engine unloads every user-installed mod after repeated worker crashes.
+The mod API is early access and moves between releases: `docs/reference.md` states the Claude Code version the mod needs, and a move that breaks the module is a `fix` release.
 
 ## Style
 
@@ -38,4 +41,5 @@ Once the work on the mod is implemented, and before `/ca-review` runs on it, the
 Work the pane only draws is simulated, not run: the preview's model dispatches the role a section shows with a prompt that sleeps and answers one word, never a real `/ca-review` or other loop run, whose tokens and edits prove nothing the drawing needs.
 Every dispatch the preview makes names Haiku as its model, over any model a definition pins or a skill recommends, since the pane draws the role and never the model it runs on.
 A finders or verifiers row counts every agent the engine still lists, so stop the earlier dispatches before the batch that should read N/N.
+The transcript's `agent_listing_delta` attachments show which agents the model is offered; `/context` ignores `agent.offer`.
 A hot reload keeps the loop tool registered as the session first registered it, so a change to the tool's description or input reaches the model only in a new session: `tmux respawn-pane -k -t cantrips-mod` starts one in place, the maintainer's attached client staying on it.

@@ -2,11 +2,13 @@
 // the gate run, the cantrips sub-agents at work, the deputy's mode and a reserved row, a band chip
 // that opens it, a status line while the gate run stops or waits on the user, and the loop tool
 // through which the model selects the feature and the ticket and reports the deputy's mode, and a
-// keep list every compaction carries.
+// keep list every compaction carries. It also keeps the plugin's roles out of the model's agent
+// listing until a skill that dispatches them loads.
 // Reach: it reads files, listens to events, draws, acts on the session only in answer to a press
-// but for the keep list it adds to a compaction's instructions, and writes only its own store;
-// every hook but the Pane render, which returns its tree, and the command and the tool, which
-// answer their own runs and calls, passes its event on, a guard that trips too.
+// but for the keep list it adds to a compaction's instructions and the roles it withholds, and
+// writes only its own store; every hook but the Pane render, which returns its tree, the offer of a
+// withheld role, and the command and the tool, which answer their own runs and calls, passes its
+// event on, a guard that trips too.
 
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register, ToolCallInput } from 'claude-code'
@@ -18,6 +20,9 @@ import {
   agentRole,
   agentsView,
   deputyLine,
+  isWithheld,
+  offerNamed,
+  offerSkill,
   spawnAgent,
   withAgentList,
   withDeputy,
@@ -119,7 +124,7 @@ const UNSEEN_AGENTS = { agents: [], deputy: null, deputyId: null, viewNote: null
 
 // Change the tag when LoopState's fields or the values they admit change: an earlier version's
 // value outlives a reload and is then declined.
-const loop = atom({ plugin: 'cantrips', key: 'loop' } as const, INITIAL, { shape: 'loop-10' })
+const loop = atom({ plugin: 'cantrips', key: 'loop' } as const, INITIAL, { shape: 'loop-11' })
 
 export const register: Register = on => {
   const live: Live = { tick: null, isTurnRunning: false }
@@ -131,10 +136,12 @@ export const register: Register = on => {
   on('session.start', async ($, e, next) => {
     sessionId = await $.session.id()
     await $.command.register({ name: 'cantrips', description: 'Toggle the cantrips loop pane' })
-    hasTool = await refresh($, { session: sessionId }, hasTool)
+    const record = await readSession($, sessionId)
+    const offered = record.offered ?? []
+    hasTool = await refresh($, { session: sessionId, offered }, hasTool)
     // A reload keeps the path in the session state; a session opened anew finds it in its record.
     const known = (await read($, loop)).gatePath
-    await readGate($, known ?? (await readSession($, sessionId)).gate ?? null)
+    await readGate($, known ?? record.gate ?? null)
     await applyPaneRecord($, sessionId)
     // Last, so a failed prune costs the prune alone.
     await pruneSessions($)
@@ -149,11 +156,13 @@ export const register: Register = on => {
       const previous = sessionId
       sessionId = e.session_id
       const isMinted = e.source !== 'resume' && previous !== null && previous !== e.session_id
-      if (isMinted) await carrySession($, previous, e.session_id)
-      hasTool = await refresh($, { session: e.session_id, ...UNSEEN_AGENTS }, hasTool)
+      if (isMinted) await carrySession($, previous, e.session_id, e.source === 'fork')
+      const record = await readSession($, e.session_id)
+      const offered = record.offered ?? []
+      const patch = { session: e.session_id, offered, ...UNSEEN_AGENTS }
+      hasTool = await refresh($, patch, hasTool)
       // A resumed session's run is under its own id; a clear or a fork starts with none.
-      const resumed = e.source === 'resume' ? await readSession($, e.session_id) : {}
-      await readGate($, resumed.gate ?? null)
+      await readGate($, e.source === 'resume' ? (record.gate ?? null) : null)
       await applyPaneRecord($, e.session_id)
     }
     return next(e)
@@ -162,9 +171,26 @@ export const register: Register = on => {
   on('skill.prompt', async ($, e, next) => {
     if (e.pluginName === $.plugin.name) {
       const now = await $.clock.now()
+      // The roles first and before `next`, so the listing that follows the skill carries them.
+      await offer($, held => offerSkill(held, e.skill, $.plugin.name))
       const state = await update($, loop, held => reduceSkill(held, e.skill, $.plugin.name, now))
       await recordTouch($, state, now)
     }
+    return next(e)
+  }).catch(($, e, next) => next(e))
+
+  // The plugin's roles cost no session a listing until a skill that dispatches them loads. Any
+  // failure offers the role, as with no mod.
+  on('agent.offer', async ($, e, next) => {
+    if (e.agentId !== undefined) return next(e)
+    const isHidden = isWithheld(await read($, loop), e.agent, $.plugin.name)
+    return isHidden ? { isOffered: false } : next(e)
+  }).catch(($, e, next) => next(e))
+
+  // The engine asks `agent.offer` again at dispatch, after this: a role called by name passes.
+  on('tool.call', { tool: 'Agent' }, async ($, e, next) => {
+    const type = e.subagent_type
+    if (type !== undefined) await offer($, held => offerNamed(held, type, $.plugin.name))
     return next(e)
   }).catch(($, e, next) => next(e))
 
@@ -708,6 +734,14 @@ async function refreshAgents($: EngineInterface, live: Live): Promise<void> {
   }
 }
 
+/** Offers the roles the change adds, kept in the session's record for a resume. */
+async function offer($: EngineInterface, change: (held: LoopState) => LoopState): Promise<void> {
+  const before = await read($, loop)
+  const { session, offered } = await update($, loop, change)
+  if (offered.length === before.offered.length || session === null) return
+  await updateSession($, session, { offered })
+}
+
 /** The path a file tool's call touched. */
 function touchedPath(e: ToolCallInput): string | null {
   switch (e.tool) {
@@ -984,14 +1018,20 @@ async function updateSession(
 }
 
 /**
- * Copies the session record to the id a clear or a fork minted, but for the gate's path: the
- * script keys a run on the session id, so the new one starts with none.
+ * Copies the session record to the id a clear or a fork minted, but for the gate's path, since
+ * the script keys a run on the session id, and for the roles offered where the conversation that
+ * loaded their skills does not follow.
  */
-async function carrySession($: EngineInterface, from: string, to: string): Promise<void> {
+async function carrySession(
+  $: EngineInterface,
+  from: string,
+  to: string,
+  isForked: boolean,
+): Promise<void> {
   const held = await $.store.get(sessionKey(from))
   if (held === undefined) return
-  const { gate: _, ...kept } = held as SessionRecord
-  await updateSession($, to, kept)
+  const { gate: _, offered, ...kept } = held as SessionRecord
+  await updateSession($, to, isForked ? { ...kept, offered } : kept)
 }
 
 async function rememberPane($: EngineInterface, isClosed: boolean): Promise<void> {

@@ -209,6 +209,7 @@ function world(
     agents.set(agentId, 'running')
     return { agentId, model: 'claude-haiku-5-5' }
   })
+  on('agent.offer', () => ({ isOffered: true }))
   on('agent.list', () => {
     calls.lists++
     return { value: [...agents].map(([id, status]) => ({ id, status, type: '', description: '' })) }
@@ -253,6 +254,11 @@ const spawn = ($: Engine, subagentType: string) =>
     subagentType,
     provider: { plugin: 'cantrips', tier: 'user' },
   } as never)
+const offers = async ($: Engine, agent: string, agentId?: string) => {
+  const input = { agent, description: '', source: 'plugin', agentId }
+  const provider = { plugin: 'cantrips', tier: 'user' }
+  return (await $.agent.offer({ ...input, provider } as never)).isOffered
+}
 const startTurn = ($: Engine) => $.turn.start({ text: 'Go.', turnId: 'turn-1' })
 
 const REPO = 'repo:/repo'
@@ -806,6 +812,62 @@ test('the deputy row words stance and activity apart, off again after a clear', 
   expect((await pane.find({ type: 'Text', text: /^deputy / }))?.text).toMatch(/^deputy +off$/)
   expect(await pane.find({ key: `view:${deputy.agentId}` })).toBeUndefined()
   await pane.unmount()
+})
+
+test('the roles are offered once a skill dispatching them loads', async ($, on) => {
+  const { calls, store } = world(on)
+  await start($)
+  expect(await offers($, 'cantrips:finder:reuse')).toBe(false)
+  expect(await offers($, 'cantrips:deputy')).toBe(false)
+  expect(await offers($, 'Explore')).toBe(true)
+  // An agent already at work resumes whatever the listing holds.
+  expect(await offers($, 'cantrips:deputy', 'deputy-1')).toBe(true)
+
+  await expand($, 'cantrips:ca-spec', 'Write the spec.')
+  expect(await offers($, 'cantrips:finder:reuse')).toBe(false)
+  await expand($, 'cantrips:ca-simplify', 'Simplify it.')
+  expect(await offers($, 'cantrips:finder:reuse')).toBe(true)
+  expect(await offers($, 'cantrips:verifier')).toBe(false)
+  expect((store.get('session:sid-1') as { offered: string[] }).offered).toContain('finder:reuse')
+  // Offering a role leaves the pane as it stands.
+  await expand($, 'cantrips:ca-deputy', 'Stand in.')
+  expect(calls.opens).toEqual(['cantrips'])
+  expect(calls.closes).toEqual([])
+})
+
+test('a role called by name passes, and is offered from then on', async ($, on) => {
+  world(on)
+  await start($)
+  const call = { tool: 'Agent', prompt: 'Judge.', description: 'judge' } as const
+  await $.tool.call({ ...call, subagent_type: 'cantrips:verifier' } as never)
+  expect(await offers($, 'cantrips:verifier')).toBe(true)
+  expect(await offers($, 'cantrips:arbiter')).toBe(false)
+})
+
+test('a clear withholds the roles again; a fork and a resume keep them', async ($, on) => {
+  const { session } = world(on)
+  await start($)
+  await expand($, 'cantrips:ca-deputy', 'Stand in.')
+  session.id = 'sid-2'
+  await $.classic.SessionStart({ source: 'fork', session_id: 'sid-2' })
+  expect(await offers($, 'cantrips:deputy')).toBe(true)
+
+  session.id = 'sid-3'
+  await $.classic.SessionStart({ source: 'clear', session_id: 'sid-3' })
+  expect(await offers($, 'cantrips:deputy')).toBe(false)
+  // The cleared session's own record offers nothing either.
+  await $.classic.SessionStart({ source: 'resume', session_id: 'sid-3' })
+  expect(await offers($, 'cantrips:deputy')).toBe(false)
+
+  await $.classic.SessionStart({ source: 'resume', session_id: 'sid-1' })
+  expect(await offers($, 'cantrips:deputy')).toBe(true)
+})
+
+test('a session resumed in a new process offers what its record holds', async ($, on) => {
+  world(on, { store: { 'session:sid-1': { offered: ['deputy'], at: 1_000_000 } } })
+  await start($)
+  expect(await offers($, 'cantrips:deputy')).toBe(true)
+  expect(await offers($, 'cantrips:arbiter')).toBe(false)
 })
 
 test('the timer reads the list only while a turn or an agent runs', async ($, on) => {

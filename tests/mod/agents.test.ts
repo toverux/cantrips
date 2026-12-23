@@ -1,13 +1,18 @@
 // The cantrips sub-agents at work and the deputy's mode, under node --test.
 
 import assert from 'node:assert/strict'
+import { readdirSync } from 'node:fs'
 import { test } from 'node:test'
+import { fileURLToPath } from 'node:url'
 
 import {
   agentLine,
   agentRole,
   agentsView,
   deputyLine,
+  isWithheld,
+  offerNamed,
+  offerSkill,
   spawnAgent,
   withAgentList,
   withDeputy,
@@ -196,4 +201,47 @@ test('the chip counts the running agents', () => {
   state = spawnAgent(state, 'd1', 'deputy', 0)
   state = withAgentList(state, listed(['f1', 'running'], ['f2', 'running'], ['d1', 'idle']), 1)
   assert.equal(chipText(state), 'review · 2 running')
+})
+
+const ROLES = (function list(dir: string, scope: string): string[] {
+  return readdirSync(dir, { withFileTypes: true }).flatMap(entry =>
+    entry.isDirectory()
+      ? list(`${dir}/${entry.name}`, `${scope}${entry.name}:`)
+      : [`${scope}${entry.name.replace(/\.md$/, '')}`],
+  )
+})(fileURLToPath(new URL('../../agents', import.meta.url)), 'cantrips:')
+
+const offeredAfter = (...skills: string[]) => {
+  const state = skills.reduce((held, skill) => offerSkill(held, skill, 'cantrips'), INITIAL)
+  return ROLES.filter(role => !isWithheld(state, role, 'cantrips')).sort()
+}
+
+test('every role is withheld until a skill that dispatches it loads', () => {
+  assert.deepEqual(offeredAfter(), [])
+  assert.deepEqual(offeredAfter('cantrips:ca-spec', 'cantrips:ca-commit'), [])
+  assert.deepEqual(offeredAfter('cantrips:ca-deputy'), ['cantrips:deputy'])
+  assert.deepEqual(offeredAfter('cantrips:ca-simplify'), [
+    'cantrips:finder:efficiency',
+    'cantrips:finder:reuse',
+    'cantrips:finder:simplification',
+    'cantrips:finder:test-value',
+  ])
+  // A role added to agents/ that no skill offers fails here.
+  assert.deepEqual(offeredAfter('ca-review', 'ca-simplify', 'ca-deputy'), [...ROLES].sort())
+})
+
+test('a role called by name is offered alone, and no foreign type is touched', () => {
+  const named = offerNamed(INITIAL, 'cantrips:verifier', 'cantrips')
+  assert.equal(isWithheld(named, 'cantrips:verifier', 'cantrips'), false)
+  assert.equal(isWithheld(named, 'cantrips:arbiter', 'cantrips'), true)
+  for (const type of ['Explore', 'verifier', 'other:verifier']) {
+    assert.equal(isWithheld(INITIAL, type, 'cantrips'), false)
+    assert.equal(offerNamed(INITIAL, type, 'cantrips'), INITIAL)
+  }
+})
+
+test('a role already offered changes nothing', () => {
+  const once = offerSkill(INITIAL, 'ca-review', 'cantrips')
+  assert.equal(offerSkill(once, 'ca-review', 'cantrips'), once)
+  assert.equal(offerNamed(once, 'cantrips:finder:reuse', 'cantrips'), once)
 })

@@ -161,6 +161,11 @@ export type LoopState = {
   resumeNote: { slug: string; text: string } | null
   /** The cantrips sub-agents of the session, in spawn order. */
   agents: AgentRun[]
+  /**
+   * The roles offered to the model, as agent types without the plugin's scope, a trailing colon
+   * taking a whole folder; every other role stays out of its agent listing.
+   */
+  offered: string[]
   /** The deputy's mode as the model last reported it; null before a report. */
   deputy: DeputyMode | null
   /** The engaged deputy's agent id: its latest spawn, cleared by a report of off. */

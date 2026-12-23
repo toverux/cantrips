@@ -14,6 +14,8 @@ export type SessionRecord = {
   isPaneClosed?: boolean
   /** The gate's state file, as the script's start call printed it in the session. */
   gate?: string
+  /** The roles its conversation was offered, which a resume or a fork offers again. */
+  offered?: string[]
   /** When the record was last written, in epoch milliseconds. */
   at?: number
 }
