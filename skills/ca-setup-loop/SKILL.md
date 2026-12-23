@@ -2,7 +2,7 @@
 name: ca-setup-loop
 description: Configure this repo's cantrips loop — knowledge stores, storage backend and roadmap — by writing docs/agents/cantrips-loop.md.
 disable-model-invocation: true
-version: 2.0.0
+version: 2.0.1
 ---
 
 Configure how this repo runs the cantrips loop: which opt-in knowledge stores are enabled, which backend the storage verbs translate to, and where the roadmap lives.
@@ -22,7 +22,7 @@ The result is one prose doc, `docs/agents/cantrips-loop.md`, that storage-touchi
 3. Ask which backend seed translates the storage verbs (the verbs and their meaning: [defaults.md](defaults.md)):
 
    - **Local markdown** — the default made explicit: the verb translations in [defaults.md](defaults.md).
-     Ask where the artifacts live: gitignored `.scratch/<feature>/` (the default — disposable working material, deleted by the human when the feature closes) or a committed path such as `docs/specs/` for repos whose specs should travel with branches, worktrees, and pull requests.
+     Ask where the artifacts live: gitignored `.scratch/<feature>/` (the default — disposable working material, deleted when the feature closes) or a committed path such as `docs/specs/` for repos whose specs should travel with branches, worktrees, and pull requests.
      For a gitignored location, add the entry to `.gitignore` in this run, so the doc states it as a fact and carries no rule for later writes.
    - **GitHub** — the `gh` CLI: publish the spec as a GitHub issue holding the spec body; publish the tickets as one issue each, each linking its parent spec issue, blocking edges via native issue links; fetch the spec or a ticket with `gh issue view`, and its comments with a separate `--comments` run; annotate the spec or a ticket as an issue comment, which appends and carries its own timestamp; resolve the ticket as an issue close with a completion comment.
    - **Mirror** — local markdown as above, each feature copied one way to a GitHub repo's issues by `/ca-storage`'s script, the local files ruling.

@@ -47,7 +47,7 @@ Nothing fails when one drifts, so check them yourself whenever you touch the fil
 - `FORKS.md`: the fork divergence ledger — every upstream skill listed, forks with how they deliberately differ and a reason that stays true of the fork as it stands, the rest marked not ported; `/sync-upstream` and human readers both consult it.
 - `docs/agents/cantrips-loop.md`: the per-repo loop config — what the storage verbs translate to here, and which knowledge stores are enabled (`docs/adr/` on, `docs/solutions/` off).
   Storage-touching skills read it instead of `skills/ca-setup-loop/defaults.md`; `/ca-setup-loop` rewrites it.
-- `.scratch/<feature>/`: the spec and tickets of a feature in flight, gitignored and disposable — deleted when the feature closes, which is the human's act.
+- `.scratch/<feature>/`: the spec and tickets of a feature in flight, gitignored and disposable — deleted when the feature closes, on the user's yes to `/ca-commit`.
   `.scratch/sync/` is not feature material but `dev:fork-diff`'s cache of upstream files, outliving any one feature and safe to delete wholesale.
 - `docs/adr/`: durable decision records with supersession chains, written only through `/ca-compound`'s user gate and read back by `/ca-spec`.
 - `docs/research/`: primary-source research notes, written by `/ca-research`.

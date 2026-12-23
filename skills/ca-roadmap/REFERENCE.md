@@ -31,7 +31,7 @@ They are judged on the roadmap bar in place of `/ca-compound`'s: a gap that no e
 A spec lists every item its feature delivers on one `Roadmap items:` line, and each ticket the items it delivers on its own: `#N` on the config's tracker, `owner/repo#N` on any other.
 
 - Publishing the spec: run the script's `in-flight <feature folder>`.
-- `/ca-commit`: adds `Fixes #N` for the items of each ticket it resolved, as its Step 2 says.
+- `/ca-commit`: adds `Fixes #N` for each item it finishes, as its Step 2 says.
 
 ## Plain `gh`
 

@@ -2,7 +2,7 @@
 name: ca-commit
 description: Scan the session for compound-worthy learnings, then commit the working tree with a repo-appropriate, value-communicating message.
 disable-model-invocation: true
-version: 2.0.0
+version: 2.1.0
 source: EveryInc/compound-engineering-plugin@3.38.1 (ce-commit)
 ---
 
@@ -14,6 +14,9 @@ Scan the whole session for candidate learnings: root causes uncovered, gotchas h
 
 Judge each against compound's quality bar — _would it change a future agent's behavior in a different session, and is it non-obvious and stable?_
 Session-specific trivia dies here.
+
+Where the work **completes** a feature — its last ticket resolved, or its whole spec built where it has no tickets — fetch its spec (the fetch-spec verb) and read its decisions and dated comments for candidates too: closing the feature deletes them.
+The loop config translates the storage verbs: it is `docs/agents/cantrips-loop.md`, and when that doc is absent the plugin defaults ([defaults.md](../ca-setup-loop/defaults.md)) govern.
 
 - Any candidate might clear the bar → invoke `/ca-compound` with the candidates; it routes each to a destination and gates every write.
   Once the approved writes land, present their diff and wait for the user's verdict on the wording — approve, edit, or drop each document — since the destination gate cleared a one-line proposal, not the prose itself.
@@ -32,7 +35,7 @@ Gather context with each command as its **own** shell tool call (program + args 
 - `git log --oneline -10` — recent commit style.
 - `git rev-parse --abbrev-ref origin/HEAD` — the default branch (strip the `origin/` prefix).
   If unset, fall back to `main`.
-- `Roadmap items:` on a ticket the commit resolved — add `Fixes #N` to the message for each item it lists, as `owner/repo#N` where the commit's repo is not the item's tracker, which `docs/agents/cantrips-loop.md` names.
+- `Roadmap items:` on a ticket the commit resolved, or on the spec where the work completes the feature — add `Fixes #N` to the message for each item listed there that no unresolved ticket of the feature lists too, as `owner/repo#N` where the commit's repo is not the item's tracker, which `docs/agents/cantrips-loop.md` names.
 
 Treat this as a snapshot. Re-read branch and staged set immediately before committing if anything may have changed.
 
@@ -102,7 +105,45 @@ The trailing path list on `git commit` is required: a bare `git commit` takes th
 During a merge or rebase, git refuses a partial commit: drop the trailing path list, and — the bare commit taking the whole index — check nothing unrelated sits staged before running it.
 The path list also commits the named files' working-tree content, not the staged copy, so commit right after the `git add` above, before anything else touches those files.
 
-Verify with `git status` and report the commit hash(es) and subject line(s).
+## Step 6: Report where the work stands
 
-**Learnings captured, committed → the loop is closed.**
-The next unit of work deserves a fresh session.
+Verify with `git status`, then close with this report:
+
+```
+📦 **Committed** · <feature> · 3 of 5 tickets resolved
+
+- `<hash>` <subject line>
+- Left uncommitted: `<file>`, `<file>`
+```
+
+The feature is its folder's name, and the count its resolved tickets over all it has: "all 5 tickets resolved" once none is left, "spec delivered" where it has none.
+A commit that delivered no part of a feature heads its report `📦 **Committed**` alone.
+"Left uncommitted" prints only where files remain.
+
+Under it goes the one of these that holds, and no commentary anywhere:
+
+- **The feature has work left** → a flow pointer (the message's final paragraph, a blockquote in full italics opening `Next:` — or `Next steps:` over one bullet per pointer — each pointer naming its skill the way this skill was itself invoked, same prefix and namespace, and ending in a one-clause rationale after an em dash) reading "`/ca-implement <the next ticket>` (user-invoked) — in a fresh session, <why this one>": the lowest-numbered unresolved ticket that no unresolved one blocks, by its full path or reference.
+  Where this session engaged a deputy through `/ca-deputy` and has not dismissed it, a choice is put to the deputy as [ROUNDS.md](../ca-deputy/ROUNDS.md) says and rendered as the one step it chose, any other closing is rendered as written, and each rendered step that names a skill is then taken: one marked `(user-invoked)` by notifying the user where the harness has a tool for it and waiting for them to type it, any other by invoking it, notifying nobody.
+- **The work completes the feature** → the question of closing it, below.
+- **Neither** → "The next unit of work deserves a fresh session."
+
+### Closing the feature
+
+The loop config says what closing takes.
+Ask before any of it, on another branch than the default one too:
+
+```
+❓ **Close the feature?**
+This takes `in flight` off #72 and deletes `.scratch/<feature>/`, its spec and tickets included. Git cannot bring them back.
+
+➡️ Yes.
+```
+
+Where this session engaged a deputy through `/ca-deputy` and has not dismissed it, what is put to the user here goes to the deputy instead, as [ROUNDS.md](../ca-deputy/ROUNDS.md) says, and the deputy's reply is printed verbatim under a one-line header before anything acts on it; otherwise it goes to the user as written.
+
+The second line names what closing does in this repo and nothing else.
+Its last sentence prints only where nothing else holds the files; for a mirrored feature it reads "Its issues keep the spec and tickets."
+The answer is a bare "Yes.", or "No, not yet: <the reason>" where the session knows of something that still needs the folder, such as a review to come or a criterion nobody has seen work.
+
+On a yes, close it as the config says and print `✅ **Feature closed** · <feature>`, then "The next unit of work deserves a fresh session."; where a step fails, report that instead and keep the folder.
+On a no, print "Kept: `<folder>`. Ask me to close the feature once you are done with it."

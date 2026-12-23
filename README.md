@@ -132,11 +132,11 @@ loop config says.
 > loop executes and never accumulates decision memory.
 
 A spec's body **freezes once implementation starts**, and afterthoughts arrive as **dated
-annotations**. No skill ever closes a spec; closing a feature is your act through the backend's
-native machinery, on local markdown by deleting the feature's `.scratch/` folder. In a repo that
-mirrors its features to GitHub issues, the local spec stays open too; its issue closes once every
-ticket is resolved and reopens if one is added or reopened, and `/ca-storage`'s close command closes
-it for a feature that ends with tickets unresolved.
+annotations**. A feature closes on your yes: `/ca-commit` asks once its last ticket is committed, and
+closing deletes its `.scratch/` folder on local markdown. In a repo that mirrors its features to
+GitHub issues, the spec's issue closes once every ticket is resolved and reopens if one is added or
+reopened, and `/ca-storage`'s close command closes it for a feature that ends with tickets
+unresolved.
 
 ## The skills
 
@@ -212,7 +212,7 @@ slice, numbered in dependency order, with acceptance criteria.
 **Execute the spec or one ticket, driving `/ca-tdd` at the agreed seams.** The spec carries the
 decisions and the approved seams, so implementation tests at them without re-asking and states
 explicit verification criteria where no seam was agreed. A ticket whose criteria are all verified is
-**resolved** through the backend; the spec itself is never closed. Next is `/ca-simplify`
+**resolved** through the backend; the spec itself stays as published. Next is `/ca-simplify`
 (optional), rendered as the command to type with the tests that proved the run as `proof-test:`
 tokens, then `/ca-review` with an effort level scaled to the diff, then `/ca-commit`, all in
 session.
@@ -291,7 +291,9 @@ flowchart TD
 comes _first_ so `/ca-compound`'s approved writes join the working tree and ride into the same
 commit ceremony. Messages communicate value in a subject of at most 100 characters, follow the
 repo's observed convention, and distinct concerns split into at most two or three file-level
-commits, staged by name. The loop is closed; the next unit of work deserves a fresh session.
+commits, staged by name. The closing report says where the feature stands: how many tickets are
+resolved, what is left uncommitted, and the command for the next ticket. After the last one it reads
+the spec for learnings, then asks whether to close the feature, and does it on your yes.
 
 ### `/ca-compound`
 
@@ -362,8 +364,8 @@ repo's git-ignored `.scratch/roadmap-inbox/` and goes on without asking you, so 
 survives a context summary or a session that ends early. `/ca-compound` or a bare `/ca-roadmap`
 drains that inbox: matches become hits, new items wait for your approval. A spec names the roadmap
 items its feature delivers. They are marked in flight while the work is under way, the commit that
-delivers a ticket closes its items with a `Fixes` line, and closing an abandoned feature puts its
-open items back in the pool.
+delivers the last ticket of an item closes it with a `Fixes` line, and closing an abandoned feature
+puts its open items back in the pool.
 
 ### `/ca-storage`
 

@@ -89,9 +89,9 @@ revisions stay distinguishable.
 
 The consequence is deliberate: post-loop drift between spec and code is not an error. Code and git
 are truth; the spec is history. `/ca-spec` also never mines past specs, so decisions that
-implementation abandoned stop propagating, and no skill ever closes a spec — that is your call.
-Mirroring to GitHub doesn't change that for the local file; only its issue closes, once the last
-ticket is resolved.
+implementation abandoned stop propagating. A feature closes only on your yes: `/ca-commit` asks once
+its last ticket is committed. Mirroring to GitHub doesn't change that for the local files; only the
+spec's issue closes by itself, once the last ticket is resolved.
 
 ### Finders find, verifiers judge
 

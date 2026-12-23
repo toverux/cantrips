@@ -20,7 +20,7 @@ Any write under `.scratch/` first makes sure `.scratch/` is listed in `.gitignor
 Three invariants hold whatever the backend: an annotation appends without touching what is already there and stays time-ordered; an annotation recording a revised decision governs over the body it revises, so later readers judge the spec as amended; and a published ticket is traceable to its parent spec.
 
 `.scratch/` is disposable working material, not a record: a spec and its tickets live there only while the feature is in flight, and the durable outcome lives in code, git history, and the enabled knowledge stores.
-Closing a finished feature is the human's act, here as everywhere: delete `.scratch/<feature>/` once it no longer serves.
+To close a feature, on the user's yes: delete `.scratch/<feature>/`.
 A repo that wants its specs committed — traveling with branches, worktrees, and pull requests — overrides the location through `/ca-setup-loop`.
 
 ## Knowledge stores
