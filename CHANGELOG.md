@@ -1,5 +1,19 @@
 # Changelog
 
+## [6.2.0](https://github.com/toverux/cantrips/compare/v6.1.0...v6.2.0) (2026-12-23)
+
+
+### Features
+
+* **commit:** offer to close a finished feature, so none stays open until someone notices ([83fff00](https://github.com/toverux/cantrips/commit/83fff00068dd0e0d196e03067c0e3ac16c55cfbf)), refs [#133](https://github.com/toverux/cantrips/issues/133) [#70](https://github.com/toverux/cantrips/issues/70)
+* **deputy:** end a deputy's grilling on a recap, so you can see and change what it decided ([9a793a4](https://github.com/toverux/cantrips/commit/9a793a4353a05451716e89d67e90d7343f3131cc)), refs [#137](https://github.com/toverux/cantrips/issues/137) [#138](https://github.com/toverux/cantrips/issues/138)
+
+
+### Bug Fixes
+
+* **review:** stop suggesting a mode flag for `/ca-review`, since agents picked one at random ([e06a35d](https://github.com/toverux/cantrips/commit/e06a35d24c52d4977b74a21e7ced8d4126f20603))
+* **roadmap:** print the help after any command, so `add --help` files no item ([460715a](https://github.com/toverux/cantrips/commit/460715ab600580edc7527fa066fde18ed84c0858)), refs [#140](https://github.com/toverux/cantrips/issues/140)
+
 ## [6.1.0](https://github.com/toverux/cantrips/compare/v6.0.0...v6.1.0) (2026-12-07)
 
 
