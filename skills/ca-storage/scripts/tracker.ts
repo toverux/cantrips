@@ -53,10 +53,11 @@ export function checkPublishable(text: string): void {
   if (hit) throw new Fault(`not published: the text holds what looks like ${hit[0]}; reword it`);
 }
 
-// The first argument, then the flags allowed after it; `--label` repeats, a flag absent from `valued` takes no value.
+// The first argument, never a lone option, then the flags allowed after it; `--label` repeats, a flag absent from
+// `valued` takes no value.
 export function parse(command: string, args: string[], valued: string[], bare: string[] = []) {
   const [first, ...rest] = args;
-  if (!first?.trim()) throw new Fault(`${command} needs its argument: see --help`);
+  if (!first?.trim() || /^--?[\w-]+$/.test(first)) throw new Fault(`${command} needs its argument: see --help`);
   const flags: Record<string, string[]> = {};
   for (let i = 0; i < rest.length; i++) {
     const flag = rest[i];

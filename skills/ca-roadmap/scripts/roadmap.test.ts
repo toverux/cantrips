@@ -24,6 +24,17 @@ test('--help lists the commands', () => {
   assert.deepEqual(out.calls, []);
 });
 
+test('--help after a command prints the help, and runs nothing', () => {
+  const { run } = sandbox(GITHUB);
+  const help = run('--help').stdout;
+  for (const args of [['add', '--help'], ['add', 'An item', '--help'], ['park', '--help'], ['list', '--help']]) {
+    const out = run(...args);
+    assert.equal(out.status, 0, out.stderr);
+    assert.equal(out.stdout, help);
+    assert.deepEqual(out.calls, []);
+  }
+});
+
 test('list returns every open item past the default page size, one compact line each', () => {
   const issues = Array.from({ length: 75 }, (_, i) => issue(i + 1, `Item ${i + 1}`));
   issues[0] = issue(1, 'Panel shows the inbox', 'priority: high', 'cost: cheap', 'in flight');
@@ -114,6 +125,18 @@ test('add creates one issue with the title, the body as written, and the roadmap
   assert.equal(call[call.indexOf('--title') + 1], 'Panel shows the inbox');
   assert.equal(call[call.indexOf('--body') + 1], body);
   assert.deepEqual(flagValues(call, '--label'), ['roadmap', 'priority: medium', 'cost: cheap', 'area: mod']);
+});
+
+test('add refuses an option as its title, and an empty body, in one line', () => {
+  const { runWith } = sandbox(GITHUB);
+  for (const [body, ...args] of [['A body.', '--dry-run'], ['A body.', '--label', 'cost: cheap'], [' \n', 'An item']]) {
+    const out = runWith(body, 'add', ...args);
+    assert.notEqual(out.status, 0);
+    oneLine(out.stderr);
+    assert.deepEqual(out.calls, []);
+  }
+  // A title may still open on an option's name.
+  assert.equal(runWith('A body.', 'add', '--loop runs twice').status, 0);
 });
 
 for (const [name, text] of [
@@ -447,13 +470,15 @@ test('in-flight sets the mark on each item the spec lists, a bare number on the 
   ]);
 });
 
-test('close clears the mark from the feature\'s open items and leaves closed ones alone', () => {
+test('close clears the mark from each of the feature\'s items, open or closed', () => {
   const out = feature('#7, #5').run('close', '.scratch/feat');
   assert.equal(out.status, 0, out.stderr);
   oneLine(out.stdout);
-  const edits = out.calls.filter((c) => c[1] === 'edit');
-  assert.deepEqual(edits.map((c) => [c[2], c[c.indexOf('--remove-label') + 1]]), [['7', 'in flight']]);
-  assert.equal(out.stdout, 'in-flight mark cleared: #7, left open for a commit\'s Fixes line to close\n');
+  assert.deepEqual(out.calls.map((c) => [c[1], c[2], c[c.indexOf('--remove-label') + 1]]), [
+    ['edit', '7', 'in flight'],
+    ['edit', '5', 'in flight'],
+  ]);
+  assert.equal(out.stdout, 'in-flight mark cleared: #7, #5\n');
 });
 
 test('without the clone\'s mark, in-flight and close make no tracker call and say so in one line', () => {

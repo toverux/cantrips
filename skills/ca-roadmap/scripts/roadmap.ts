@@ -46,7 +46,7 @@ Commands:
   drop <file>             Settle a claimed candidate as declined: remove its file, writing nothing.
   in-flight <folder>      Mark in flight the items on the \`Roadmap items:\` line of the feature folder's spec.md:
                           #N on the tracker, owner/repo#N on that repo. Only in a clone marked by ${MARK}.
-  close <folder>          Before the folder is deleted: clear the in-flight mark from the items still open on the
+  close <folder>          Before the folder is deleted: clear the in-flight mark from the items on the
                           \`Roadmap items:\` line of its spec.md. Only in a clone marked by ${MARK}.
   labels                  Create the roadmap labels the tracker lacks: the standard set and the repo's own.
   --help                  Print this help.
@@ -157,6 +157,7 @@ function add(roadmap: Roadmap, args: string[]): string {
   const { first: title, flags } = parse('add', args, ['--label', '--candidate']);
   const candidate = claimedCandidate(flags['--candidate']?.[0]);
   const body = stdin();
+  if (!body.trim()) throw new Fault('add needs the item on stdin: what is wanted and why');
   checkPublishable(`${title}\n${body}`);
   const labels = [ROADMAP_LABEL, ...(flags['--label'] ?? [])];
   const url = gh('issue', 'create', '--repo', roadmap.tracker, '--title', title, '--body', body, ...labels.flatMap((l) => ['--label', l])).trim();
@@ -264,19 +265,14 @@ function featureItems(roadmap: Roadmap, folder: string | undefined): { name: str
   return [...line.matchAll(/([\w.-]+\/[\w.-]+)?#(\d+)/g)].map(([name, repo, number]) => ({ name, repo: repo ?? roadmap.tracker, number }));
 }
 
-// Sets or clears the in-flight label on the feature's items; clearing passes over the items already closed.
 function flight(roadmap: Roadmap, folder: string | undefined, set: boolean): string {
   const items = featureItems(roadmap, folder);
   if (items.length === 0) return `the spec in ${folder} lists no roadmap items\n`;
   if (!marked()) return `not changed: this clone lacks the ${MARK} mark, so ${items.map((i) => i.name).join(', ')} keep their in-flight state\n`;
-  const done: string[] = [];
   for (const item of items) {
-    if (!set && JSON.parse(gh('issue', 'view', item.number, '--repo', item.repo, '--json', 'state')).state !== 'OPEN') continue;
     gh('issue', 'edit', item.number, '--repo', item.repo, set ? '--add-label' : '--remove-label', 'in flight');
-    done.push(item.name);
   }
-  if (set) return `in flight: ${done.join(', ')}\n`;
-  return `in-flight mark cleared: ${done.length > 0 ? `${done.join(', ')}, left open for a commit's Fixes line to close` : 'none, every item is closed'}\n`;
+  return `${set ? 'in flight' : 'in-flight mark cleared'}: ${items.map((i) => i.name).join(', ')}\n`;
 }
 
 
@@ -289,7 +285,7 @@ const COMMANDS: Record<string, (roadmap: Roadmap, args: string[]) => string> = {
 
 function main(args: string[]): void {
   const [command, ...rest] = args;
-  if (command === undefined || command === '--help') {
+  if (command === undefined || args.includes('--help')) {
     process.stdout.write(HELP);
     return;
   }
