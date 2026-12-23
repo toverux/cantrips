@@ -22,4 +22,4 @@ The user made this call.
 ADR 0008's last consequence — a failure the gate loses in silence, made predictable by Codex's cap — no longer holds, and the `IDEAS.md` entry carrying it is retired.
 A skill edit adding retry, backoff, or concurrency-cap handling around a dispatch reopens this decision.
 `/simplify`'s inline fallback is upstream's text and stays, under ADR 0008.
-Waves cost time instead, so README's Codex install section tells users how to raise `[agents] max_threads`.
+Waves cost time instead, so `docs/reference.md`'s install notes tell users how to raise `[agents] max_threads`.

@@ -51,6 +51,11 @@ Nothing fails when one drifts, so check them yourself whenever you touch the fil
   `.scratch/sync/` is not feature material but `dev:fork-diff`'s cache of upstream files, outliving any one feature and safe to delete wholesale.
 - `docs/adr/`: durable decision records with supersession chains, written only through `/ca-compound`'s user gate and read back by `/ca-spec`.
 - `docs/research/`: primary-source research notes, written by `/ca-research`.
+- `docs/reference.md`: the human-facing reference — what each skill does, storage and memory, the panel, the install notes.
+  README.md is the short tour a visitor reads first, and links into it.
+- `docs/art/`: the pictures README.md and `docs/reference.md` show, as rendered PNGs; `docs/loop-panel.png` is the pane's capture, shot as `mod/AGENTS.md` says.
+  Their sources, and the tools that render them and preview a page as GitHub shows it, live on the orphan `art` branch, which holds nothing else: check it out with `git worktree add .scratch/art art` and follow its README.
+  A picture of a skill's output goes stale when the skill changes that format: re-render it in the same change, the source committed on `art` and the PNG here.
 - `scripts/`: repository tooling — the bodies `mise.toml`'s tasks wrap, kept in files so a task definition reads as what it runs.
   Root `scripts/` maintains this repository, unlike the `scripts/` directories inside skill folders, which are shipped assets an installed skill invokes; no skill in the plugin's tree may reference anything here.
   `mise.toml` runs these directly, so stage anything added here with `git add --chmod=+x` — a plain add records mode 100644 and the task then fails on a fresh Unix checkout.
@@ -67,7 +72,7 @@ Nothing fails when one drifts, so check them yourself whenever you touch the fil
 2. Frontmatter: `name`, `description` (trigger-rich for model-invoked skills; one human-facing line + `disable-model-invocation: true` for user-invoked ones), `argument-hint` where an argument is meaningful, `version` (per-skill semver; bumped per the versioning section below), and for forks `source` recording upstream provenance, e.g. `source: mattpocock/skills@1.2.3 (to-spec)`.
    `version` and `source` are unofficial keys the loaders ignore.
    Changing a fork's body beyond its upstream text is a divergence: record it in [FORKS.md](FORKS.md) in the same edit, so `/sync-upstream` preserves it instead of merging upstream's wording back.
-   README.md describes each skill's behaviour in prose; where an edit changes what one of its sentences claims, edit README in the same change.
+   `docs/reference.md` describes each skill's behaviour in prose, and README.md gives each a line; where an edit changes what one of their sentences claims, edit that file in the same change.
    A passage carried byte-identical stays that way even where a quality pass finds a real improvement in it: skip the finding and name the reason, since the edit trades a permanent sync divergence for a redundancy upstream chose.
    Where a divergence already sits in carried text and house formatting is all it buys — a reflow, a restructure, a reordering, a gloss — restore upstream's bytes on sight, and delete the bullet that recorded it in the same edit; a `/sync-upstream` run instead surfaces both — restore and bullet deletion — as one audit finding, deferred to the spec its close names.
    Where the edit pruned a genuine no-op instead, keep it, and record it in [FORKS.md](FORKS.md) like any other divergence.
@@ -99,7 +104,7 @@ Nothing fails when one drifts, so check them yourself whenever you touch the fil
    In docs and prose, skill names always carry the `/` prefix, whatever the invocation mode.
 8. Markdown intended for agents (SKILL.md files and their references, AGENTS.md, specs) goes one sentence per line, and is exempt from the 100-column guide.
    Text carried from an upstream is the exception rule 2 already covers: its line breaks stay upstream's, however long its lines run, since reflowing re-creates the whole paragraph as a diff at every sync.
-   Human-facing docs (README.md, WHY.md, NOTICE.md) wrap at ~100 columns instead.
+   Human-facing docs (README.md, `docs/reference.md`, WHY.md, NOTICE.md) wrap at ~100 columns instead.
 9. A gate branches on what the agent can observe in what it holds, never on how that material was produced.
    "Working from a spec that folded in the standing decisions" is observable; "arriving from `/ca-implement`" and "working from a spec" are provenance, and an agent that got there another way matches neither branch and invents the behavior.
    Where a gate has a second branch, both branch on the one test, so the pair partitions every route into the skill.
@@ -162,7 +167,7 @@ Never:
 
 Ask first before:
 
-- Renaming a skill (it touches the flow pointers, the README roster, and any spec naming it).
+- Renaming a skill (it touches the flow pointers, the README roster, `docs/reference.md`, and any spec naming it).
 
 ## Preferred agent behavior
 

@@ -1,8 +1,28 @@
 # Why cantrips
 
 What this plugin does differently from the skill collections it forks, and the reasoning behind each
-choice. [README.md](README.md) describes *what* the skills do; this file is *why they are shaped that
-way*, for anyone deciding whether the shape suits them.
+choice. [README.md](README.md) is the short tour and [docs/reference.md](docs/reference.md)
+describes *what* each skill does; this file is *why they are shaped that way*, for anyone deciding
+whether the shape suits them.
+
+## What it is for
+
+Cantrips exists to lower the stress of working with agents. That work tires in three ways:
+
+- **Decisions pile up.** The high-level ones, which only you can make.
+- **Output buries the signal.** What you need to read sits in the noise around it.
+- **You lose track of each project.** Switch often, and you no longer know precisely where each one
+  stands.
+
+Every change to a skill, a ceremony or the panel is weighed by what it costs your attention. Between
+two designs that both work, the one that asks less of it wins. Two rules follow from that:
+
+- A question, a report or a closing always takes the same format, so you tell it from the session's
+  own prose at a glance.
+- No stage leaves work "for later" on its own. You are told what is put off, and asked at the right
+  time.
+
+[Issue #139](https://github.com/toverux/cantrips/issues/139) lists the stress points still open.
 
 ## Where it came from
 
@@ -10,13 +30,12 @@ Two skill sets are commonly run side by side: [Matt Pocock's
 skills](https://github.com/mattpocock/skills) as the drivers — grill the plan, write the spec, slice
 the tickets — and [Every's Compound
 Engineering](https://github.com/EveryInc/compound-engineering-plugin) as the executant, which does
-the work and remembers what happened. The pairing works, and it has three costs:
+the work and remembers what happened. The pairing works, and it has two costs:
 
 - **The two sets do not know about each other.** Nothing hands off, so you are the integration layer
   on every task.
 - **CE skills are long.** Several run into the hundreds of lines, which makes it hard to audit what
   an agent is about to do.
-- **The ecosystem is Claude-first.** Codex CLI users get whatever happens to port.
 
 Cantrips is one loop instead: leaner than CE, more integrated than Pocock's, running on both
 harnesses from a single skills tree. It is not a superset — plenty of upstream skills are
@@ -66,7 +85,8 @@ ignore.
 Automatic memory fails in two ways: it hoards trivia, and it is often write-only. Three rules
 address that.
 
-- **Every write is user-gated.** Approve, redirect, or kill. Nothing lands without you.
+- **Every write is gated.** Approve, redirect, or kill. Nothing lands without a yes, yours or that
+  of a deputy you engaged.
 - **A two-part bar** gates what is even proposed: would it change a future agent's behavior in a
   *different* session, and is it non-obvious and stable? Session-specific noise dies there.
 - **It is read back.** `/ca-spec` reads decision memory before proposing anything, `/ca-review`
@@ -114,6 +134,16 @@ Two further properties:
   finder and one verifier, `medium` favors precision, `high` favors recall and adds a gap-hunting
   sweep. `--loop` converges until green — a certifying pass, then fix batch, project checks, delta
   re-review — parking anything that needs you and working on, asking again at the end.
+
+### The arbiter rules what is worth fixing
+
+Finders are built to raise every defect, and a verifier only settles whether one is true. Left
+there, a review that fixes what it finds grows the code with each pass. So one more agent, the
+arbiter, rules wherever fixes are applied: is this finding worth fixing *here*? It reads the target
+first, since a throwaway script and a payment path earn different bars, then weighs how likely and
+how costly the failure is against the lines and concepts the fix adds for every later reader. A true
+defect whose fix costs more than its failure is declined, and listed for you to overrule. It also
+watches the run drift, and can have a fix that cost more than its finding shrunk or backed out.
 
 ### Auto-fix has a boundary
 
@@ -209,7 +239,8 @@ implement → `/ca-review` → `/ca-commit`. Skip what does not earn its place.
 
 ## Where to look next
 
-- [README.md](README.md) — what each skill does, and how to install.
+- [README.md](README.md) — the short tour, and how to install.
+- [docs/reference.md](docs/reference.md) — what each skill does.
 - [FORKS.md](FORKS.md) — every divergence from upstream, with its reason.
 - [The roadmap](https://github.com/toverux/cantrips/issues?q=label%3Aroadmap) — what was considered and deliberately deferred.
 - [AGENTS.md](AGENTS.md) — the authoring standard and the invariants held by hand.
