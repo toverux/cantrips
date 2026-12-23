@@ -1,5 +1,17 @@
 # Changelog
 
+## [6.3.0](https://github.com/toverux/cantrips/compare/v6.2.0...v6.3.0) (2026-12-23)
+
+
+### Features
+
+* **mod:** keep the agents out of a session until a skill needs them, saving about 1,300 tokens ([38015a6](https://github.com/toverux/cantrips/commit/38015a6db9b0a35c9e881c78644885cff55cdf9e)), refs [#134](https://github.com/toverux/cantrips/issues/134)
+
+
+### Bug Fixes
+
+* **review:** suggest `/ca-review` with a level alone, since it takes no path ([26b924f](https://github.com/toverux/cantrips/commit/26b924f30b5a9bc56a0ef5543345d50516e3db10))
+
 ## [6.2.0](https://github.com/toverux/cantrips/compare/v6.1.0...v6.2.0) (2026-12-23)
 
 
