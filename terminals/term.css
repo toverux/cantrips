@@ -69,6 +69,10 @@ i {
   font-style: italic;
 }
 
+.reply + .reply {
+  margin-top: -8px;
+}
+
 .dim {
   color: #7b8496;
 }

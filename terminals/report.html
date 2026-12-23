@@ -1,19 +1,27 @@
 <!doctype html>
 <meta charset="utf-8">
-<title>A review report</title>
+<title>A hands-off review run</title>
 <link rel="stylesheet" href="term.css">
-<!-- What skills/ca-review/scripts/findings.ts printed for three sample findings and a refuted one,
-     with lines wrapped as a terminal 78 columns wide would. -->
-<main class="art"><div class="you">/ca-review low</div><div class="reply">🐛 correctness · 🧹 quality · 🤔 unconfirmed
+<!-- What skills/ca-review/scripts/findings.ts printed over a `low --fsd` run on three sample
+     findings, one of which the arbiter declined: the first round, the second, and the close. The
+     block that reprints the batch with its outcomes is cut, and lines are wrapped as a terminal 78
+     columns wide would. -->
+<main class="art"><div class="you">/ca-review low --fsd</div><div class="reply"><b>R1</b> 🔎 certifying · low · 3 found · 3 new · ⚖️ 1 declined · checks at
+baseline
+
+⚖️ <i>“Two real bugs, both small to fix. The duplicated parser stays:
+merging it is a refactor of its own.”</i>
 
 - <b>F1</b> 🐛 <code>src/limiter.ts:42</code>: The window resets on every request, so the
   limit never trips
   → A client sending 1000 requests a second is never limited
 - <b>F2</b> 🐛🤔 <code>src/limiter.ts:51</code>: Two requests arriving together can both take
   the last slot
-  → A burst goes over the limit by a few requests
-- <b>F3</b> 🧹 reuse <code>src/limiter.ts:58</code>: parseWindow duplicates the duration
-  parser in src/config.ts
-  → Two parsers drift apart
+  → A burst goes over the limit by a few requests</div>
+<div class="reply"><b>R2</b> 🔬 delta over F1, F2 · low · 0 found · 0 new · ⚖️ 0 declined · checks
+at baseline
 
-Kept 2 correctness, 1 quality · 1 verifier (by file)</div></main>
+⚖️ <i>“Settled: both fixes hold.”</i></div>
+<div class="reply"><code>GREEN: nothing left to fix or re-review, checks at baseline</code>
+Checks at baseline · ⚖️ 1 declined (ask for it)
+🧾 1 certifying pass, 1 delta round · fixed 2 correctness</div></main>

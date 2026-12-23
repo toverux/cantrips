@@ -44,7 +44,7 @@
 
   .find { --color: var(--name); }
   .verify { --color: var(--waits); }
-  .report { --color: var(--done); }
+  .arbiter { --color: var(--done); }
 
   .rows {
     display: grid;
@@ -71,9 +71,13 @@
     color: var(--muted);
   }
 
-  .rows .dropped span {
+  .verify .dropped span {
     color: var(--muted);
     text-decoration: line-through;
+  }
+
+  .arbiter .dropped span {
+    color: var(--muted);
   }
 
   .rows .dropped b {
@@ -92,34 +96,33 @@
   <div class="steps">
     <div class="step find">
       <div class="label">Find</div>
-      <div class="headline">9 finders at once</div>
+      <div class="headline">What is wrong?</div>
       <div class="rows">
         <div><b>4</b><span>hunt bugs</span></div>
         <div><b>5</b><span>judge quality</span></div>
       </div>
-      <div class="note">Each holds one concern.</div>
+      <div class="note">Nine finders by default, one concern each.</div>
     </div>
     <div class="arrow">→</div>
     <div class="step verify">
       <div class="label">Verify</div>
-      <div class="headline">Each one checked</div>
+      <div class="headline">Is it true?</div>
       <div class="rows">
         <div><b>✓</b><span>Confirmed</span><small>kept</small></div>
         <div><b>~</b><span>Plausible</span><small>kept</small></div>
         <div class="dropped"><b>✕</b><span>Refuted</span><small>dropped</small></div>
       </div>
-      <div class="note">By a separate agent.</div>
+      <div class="note">A separate agent checks each finding.</div>
     </div>
     <div class="arrow">→</div>
-    <div class="step report">
-      <div class="label">Report</div>
-      <div class="headline">Ranked and capped</div>
+    <div class="step arbiter">
+      <div class="label">Arbiter</div>
+      <div class="headline">Is it worth fixing?</div>
       <div class="rows">
-        <div><b>1</b><span>Bugs before quality</span></div>
-        <div><b>2</b><span>Confirmed first</span></div>
-        <div><b>≤8</b><span>findings by default</span></div>
+        <div><b>✓</b><span>Fix</span><small>worth its cost</small></div>
+        <div class="dropped"><b>✕</b><span>Decline</span><small>too costly</small></div>
       </div>
-      <div class="note">The rest are yours to ask for.</div>
+      <div class="note">It rules as the developer who will maintain this code.</div>
     </div>
   </div>
 </main>

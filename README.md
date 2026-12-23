@@ -20,7 +20,7 @@ node .scratch/art/render.mjs docs/art loop       # one, by name
   in a `<picture>`. `diagrams/theme.css` holds the two palettes.
 - `terminals/*.html` each render to one `<name>.png`: a reply as a terminal draws it, dark on both
   themes. `terminals/term.css` holds the look. The text of `report.html` is what
-  `skills/ca-review/scripts/findings.ts` printed for sample findings; the others
+  `skills/ca-review/scripts/findings.ts` printed over a `low --fsd` run on sample findings; the others
   follow the format their skill states. When a skill changes a format, change its example here.
 
 Every page is cropped to its `.art` element and rendered at twice the size the README displays it.
