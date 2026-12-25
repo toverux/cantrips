@@ -2047,6 +2047,71 @@ withSandbox('a red round settled with no edit is reported against the tree at th
   assert.match(next.text, /^-export const a = 2;\n\+export const a = 3;$/m);
 });
 
+// ── a repository whose object store refuses writes ─────────────────────────────────────────────
+
+// The store as a sandbox that mounts .git read-only leaves it, restored for the cleanup.
+function withReadOnlyStore(name: string, body: (s: ReturnType<typeof sandbox>, side: string) => void) {
+  withSandbox(name, (s) => {
+    if (process.getuid?.() === 0) return; // root writes through the read-only mode
+    const objects = path.join(s.repo, '.git', 'objects');
+    const chmod = (mode: number) => {
+      for (const dir of [objects, ...fs.readdirSync(objects).map((name) => path.join(objects, name))]) fs.chmodSync(dir, mode);
+    };
+    chmod(0o500);
+    try {
+      body(s, path.join(s.dir, `test-session-${s.hash}.objects`));
+    } finally {
+      chmod(0o700);
+    }
+  });
+}
+
+withReadOnlyStore('a store that refuses a snapshot leaves its objects beside the state, and the diff handed over reads from both', (s, side) => {
+  const objects = () => fs.readdirSync(path.join(s.repo, '.git', 'objects'), { recursive: true }).sort();
+  const before = objects();
+  s.write('src/new.ts', 'export const b = 1;\n');
+  const start = s.call('start', { level: 'medium', mode: 'loop', target: 't' });
+  assert.equal(start.status, 0, start.agent);
+  assert.doesNotMatch(s.call('report', { ...VERIFIED, ...judged([fix(1)]) }).user, /working tree/);
+  s.write('src/a.ts', 'export const a = 2;\n');
+  const out = s.call('outcomes', { outcomes: [{ id: 'F1', outcome: 'fixed' }] });
+  const [, command] = /over `(GIT_ALTERNATE_OBJECT_DIRECTORIES=\S+ git diff [0-9a-f]{40} [0-9a-f]{40})` /.exec(out.agent) ?? [];
+  assert.ok(command?.includes(side), out.agent);
+  const diff = spawnSync('sh', ['-c', command], { cwd: s.repo, encoding: 'utf8' });
+  assert.equal(diff.status, 0, diff.stderr);
+  assert.match(diff.stdout, /^-export const a = 1;\n\+export const a = 2;$/m);
+  assert.doesNotMatch(diff.stdout, /new\.ts/);
+  assert.deepEqual(objects(), before);
+});
+
+withReadOnlyStore('a side store is pruned with its run and never before it, and a fresh run starts with none left over', (s, side) => {
+  const eightDaysAgo = new Date(Date.now() - 8 * 24 * 60 * 60 * 1000);
+  const age = (name: string) => fs.utimesSync(path.join(s.dir, name), eightDaysAgo, eightDaysAgo);
+  s.write('src/new.ts', 'export const b = 1;\n');
+  s.call('start', { level: 'medium', mode: 'loop', target: 't' });
+  assert.ok(fs.existsSync(side));
+  // A run at work keeps its store however old, since only its state file is written at every call.
+  age(path.basename(side));
+  for (const name of ['old', 'orphan']) {
+    fs.mkdirSync(path.join(s.dir, `${name}.objects`, 'ab'), { recursive: true });
+    fs.writeFileSync(path.join(s.dir, `${name}.objects`, 'ab', 'cd'), '', { mode: 0o400 });
+  }
+  fs.writeFileSync(path.join(s.dir, 'old.json'), '{}');
+  for (const name of ['old.json', 'old.objects', 'orphan.objects']) age(name);
+  const again = s.call('start', { level: 'medium', mode: 'loop', target: 't' });
+  assert.equal(again.status, 0, again.agent);
+  assert.deepEqual(fs.readdirSync(s.dir).sort(), [`test-session-${s.hash}.json`, path.basename(side)]);
+
+  fs.writeFileSync(path.join(side, 'left-over'), '');
+  s.call('start', { level: 'medium', mode: 'loop', target: 't', fresh: true });
+  assert.ok(!fs.existsSync(path.join(side, 'left-over')));
+});
+
+withSandbox('a store that takes the snapshot gets no side directory', (s) => {
+  loopWithFix(s);
+  assert.deepEqual(fs.readdirSync(s.dir).filter((name) => name.endsWith('.objects')), []);
+});
+
 // ── failures ───────────────────────────────────────────────────────────────────────────────────
 
 withSandbox('input errors exit 2 and name the field or ID below the delimiter', (s) => {

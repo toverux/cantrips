@@ -328,7 +328,9 @@ function save(file: string, state: State): void {
 
 // The working tree as a tree object, whose ID is its fingerprint: tracked changes and untracked files, ignored ones
 // left out. It is written through a throwaway copy of the index into the repository's own object store with no ref
-// on it, so the index, the refs and the stash stay as they were, and git's own housekeeping prunes it.
+// on it, so the index, the refs and the stash stay as they were, and git's own housekeeping prunes it. A store that
+// refuses the write (a sandbox may mount .git read-only) leaves the objects in the run's own, beside its state, the
+// repository's store its alternate.
 function snapshot(file: string): string {
   const index = `${file}.${process.pid}.index`;
   try {
@@ -340,18 +342,49 @@ function snapshot(file: string): string {
       fs.utimesSync(index, atime, mtime);
     }
     const env = { ...process.env, GIT_INDEX_FILE: index };
-    git(['add', '--all'], env);
-    return git(['write-tree'], env);
+    const write = (into: NodeJS.ProcessEnv): string => {
+      git(['add', '--all'], into);
+      return git(['write-tree'], into);
+    };
+    try {
+      return write(env);
+    } catch {
+      const side = sideStore(file);
+      const store = path.resolve(git(['rev-parse', '--git-path', 'objects']));
+      fs.mkdirSync(side, { recursive: true, mode: 0o700 });
+      // Any failure but a refused write fails here again, and is the fault reported.
+      return write({ ...env, GIT_OBJECT_DIRECTORY: side, GIT_ALTERNATE_OBJECT_DIRECTORIES: alternates(store) });
+    }
   } finally {
     fs.rmSync(index, { force: true });
   }
 }
 
+function sideStore(file: string): string {
+  return file.replace(/\.json$/, '.objects');
+}
+
+function alternates(store: string): string {
+  return [store, process.env.GIT_ALTERNATE_OBJECT_DIRECTORIES].filter(Boolean).join(path.delimiter);
+}
+
+// The diff between two snapshots, as a command to run, which reads the run's own store too where it has one.
+function diffCommand(file: string, from: string | undefined, to: string): string {
+  const diff = `git diff ${from} ${to}`;
+  if (!fs.existsSync(sideStore(file))) return diff;
+  const stores = alternates(sideStore(file));
+  const quoted = /[^\w@%+=:,./-]/.test(stores) ? `'${stores.replaceAll("'", "'\\''")}'` : stores;
+  return `GIT_ALTERNATE_OBJECT_DIRECTORIES=${quoted} ${diff}`;
+}
+
 function prune(): void {
   const dir = claimStateDir();
   for (const name of fs.readdirSync(dir)) {
-    const file = path.join(dir, name);
-    if (Date.now() - fs.statSync(file).mtimeMs > PRUNE_AFTER_MS) fs.rmSync(file, { force: true });
+    const entry = path.join(dir, name);
+    // A run's object store is as old as its state, the file every call writes.
+    const state = entry.replace(/\.objects$/, '.json');
+    const { mtimeMs } = fs.statSync(fs.existsSync(state) ? state : entry);
+    if (Date.now() - mtimeMs > PRUNE_AFTER_MS) fs.rmSync(entry, { recursive: true, force: true });
   }
 }
 
@@ -536,6 +569,7 @@ function start(file: string, input: Json): Result {
     // over would discard its findings, IDs and ledgers; a stop tripped in it still waits for its round to end.
     return { user: '', agent: [`state: ${file}`, ...pickedUp(file, previous, autonomous)] };
   }
+  fs.rmSync(sideStore(file), { recursive: true, force: true });
   const run: State = {
     level,
     mode,
@@ -573,7 +607,7 @@ function pickedUp(file: string, state: State, autonomous: true | undefined): str
     const open = openParked(state).filter((f) => !forArbiter(state, f));
     lines.push(`still parked: ${ids(open)}`, `next: hand answers the user's replies to ${ids(open)}, asking for them where the user gave none`);
   } else {
-    const step = next(state, roundEnded(state), () => state.handed ?? snapshot(file));
+    const step = next(file, state, roundEnded(state), () => state.handed ?? snapshot(file));
     lines.unshift(...step.lead);
     lines.push(...step.lines);
   }
@@ -900,7 +934,7 @@ function loopRound(
   if (asked && !state.recertified) state.due = state.recertified = round.recertify = true;
   state.record = [];
   state.rounds.push(round);
-  const step = next(state, !certifying, () => tree);
+  const step = next(file, state, !certifying, () => tree);
   save(file, state);
 
   const back = retry.filter((f) => !f.came_back);
@@ -930,7 +964,7 @@ function roundBlock(state: State, round: Round, rows: Finding[]): string {
 // A gate call handed over reviews the tree `tree` yields, the caller's snapshot, taken only where a gate call comes
 // next, and a delta round the diff that leads to it from the tree the last gate call reviewed, so consecutive diffs
 // join end to end and every edit falls inside one.
-function next(state: State, roundEnd: boolean, tree: () => string): Step {
+function next(file: string, state: State, roundEnd: boolean, tree: () => string): Step {
   const record = pendingRecord(state);
   // The novelty stop bounds a run that keeps finding work: one whose round ends with nothing left has converged,
   // and the stop lapses, which the caller saves.
@@ -959,7 +993,7 @@ function next(state: State, roundEnd: boolean, tree: () => string): Step {
       // A batch whose edits no snapshot sees, an ignored file's say, would be handed a diff that prints nothing.
       state.base === state.handed
         ? `then: the batch changed nothing the tree shows; ${over} and no candidates`
-        : `then: a delta round over \`git diff ${state.base} ${state.handed}\` at ${state.level === 'inline' ? 'inline' : `the level it earns, inline to at most ${state.level}`}; ${over} and that level and, where it kept a finding, the arbiter's reply`,
+        : `then: a delta round over \`${diffCommand(file, state.base, state.handed)}\` at ${state.level === 'inline' ? 'inline' : `the level it earns, inline to at most ${state.level}`}; ${over} and that level and, where it kept a finding, the arbiter's reply`,
     );
   } else if (state.queue.length) {
     handoff = 'fix';
@@ -1158,7 +1192,7 @@ function outcomes(file: string, input: Json): Result {
     state.queue = state.queue.filter((id) => !gone.has(id));
     state.record = [...new Set([...state.record, ...record.map((f) => f.id)])];
   }
-  const step = loop && !state.stopped ? next(state, roundEnded(state), () => snapshot(file)) : undefined;
+  const step = loop && !state.stopped ? next(file, state, roundEnded(state), () => snapshot(file)) : undefined;
   save(file, state);
 
   const rows = batch.sort((a, b) => a.id - b.id).map((f) => outcomeRow(state, f)).join('\n');
@@ -1228,7 +1262,7 @@ function answers(file: string, input: Json): Result {
     f.with = undefined;
   });
   // A gate call already in flight keeps the tree it was handed, so an edit made since still shows at its report.
-  const step = next(state, roundEnded(state), () => state.handed ?? snapshot(file));
+  const step = next(file, state, roundEnded(state), () => state.handed ?? snapshot(file));
   save(file, state);
   return { user: '', agent: [...step.lead, ...step.lines] };
 }
