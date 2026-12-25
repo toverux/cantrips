@@ -126,6 +126,7 @@ Nothing fails when one drifts, so check them yourself whenever you touch the fil
     A role runs on another model by editing its pin in that copy, since `CLAUDE_CODE_SUBAGENT_MODEL` does not outrank a definition's frontmatter.
     A rule of this file is probed in a throwaway copy of the checkout instead, the user's commands replayed, its tracker-write mark unset and its push disabled.
     Dissect the transcript (`--output-format stream-json --verbose`) as well as the answer: every call, read, resent input and token spent is behaviour the skill caused, and a skill that reaches the right answer the long way still fails.
+    A review's fix to a skill is an edit too: once the review ends, probe the final wording again where a fix changed what the skill makes an agent do.
     A gate run over skill prose reviews wording, and wording always yields another finding.
 
 ## Dual-manifest and catalog sync
