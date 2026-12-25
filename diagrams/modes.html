@@ -1,0 +1,158 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>The review gate, by default and with --auto</title>
+<link rel="stylesheet" href="theme.css">
+<style>
+  .art {
+    padding: 22px;
+  }
+
+  .shared {
+    padding: 14px 18px 16px;
+    background: var(--raised);
+    border: 1px solid var(--border);
+    border-top: 3px solid var(--done);
+    border-radius: 8px;
+  }
+
+  .label {
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--done);
+  }
+
+  .cycle {
+    display: flex;
+    align-items: baseline;
+    gap: 13px;
+    margin: 6px 0 7px;
+    font-size: 18px;
+    font-weight: 700;
+  }
+
+  .cycle i {
+    font-style: normal;
+    font-weight: 400;
+    color: var(--line);
+  }
+
+  .cycle small {
+    font-size: 16px;
+    font-weight: 400;
+  }
+
+  .note {
+    font-size: 14px;
+    line-height: 1.45;
+    color: var(--muted);
+  }
+
+  .grid {
+    display: grid;
+    grid-template-columns: 1fr 198px 210px;
+    margin-top: 16px;
+    font-size: 16px;
+  }
+
+  .grid > div {
+    display: flex;
+    align-items: center;
+    padding: 11px 16px;
+    line-height: 1.35;
+    border-top: 1px solid var(--border);
+  }
+
+  .grid > .ask {
+    padding-left: 2px;
+  }
+
+  .grid > .who {
+    align-items: flex-end;
+    padding-left: 2px;
+    font-size: 14px;
+    color: var(--muted);
+  }
+
+  .grid > .head,
+  .grid > .who {
+    border-top: 0;
+  }
+
+  .you,
+  .auto {
+    background: var(--raised);
+    border-left: 1px solid var(--border);
+    border-right: 1px solid var(--border);
+  }
+
+  .auto {
+    margin-left: 12px;
+  }
+
+  .grid > .head {
+    border-top: 3px solid var(--color);
+    border-radius: 8px 8px 0 0;
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--color);
+  }
+
+  .grid > .end {
+    align-items: flex-start;
+    border-bottom: 1px solid var(--border);
+    border-radius: 0 0 8px 8px;
+    font-size: 14px;
+    line-height: 1.6;
+  }
+
+  .you { --color: var(--name); }
+  .auto { --color: var(--live); }
+
+  .handed {
+    font-weight: 600;
+    color: var(--color);
+  }
+
+  .end code {
+    font-size: 13px;
+    font-weight: 600;
+  }
+</style>
+
+<main class="art">
+  <div class="shared">
+    <div class="label">Both runs</div>
+    <div class="cycle">
+      <span>Find</span><i>→</i><span>Fix</span><i>→</i><span>Re-review</span><i>↻</i>
+      <small>until nothing is left</small>
+    </div>
+    <div class="note">In both, the arbiter rules which findings are worth fixing.</div>
+  </div>
+  <div class="grid">
+    <div class="who">Who answers when…</div>
+    <div class="you head"><code>/ca-review</code></div>
+    <div class="auto head"><code>/ca-review --auto</code></div>
+
+    <div class="ask">A fix cannot be proven, or costs more than it looked</div>
+    <div class="you">You</div>
+    <div class="auto handed">The arbiter</div>
+
+    <div class="ask">Code and spec disagree</div>
+    <div class="you">You</div>
+    <div class="auto handed">The recommended side</div>
+
+    <div class="ask">A fourth re-review still finds something new</div>
+    <div class="you">Stops for you</div>
+    <div class="auto handed">Keeps going</div>
+
+    <div class="ask">Only you can settle it</div>
+    <div class="you">You</div>
+    <div class="auto">Still you</div>
+
+    <div class="ask"></div>
+    <div class="you end"><span>Usually ends <code>GREEN</code>, or <code>WAITING</code> on your answers</span></div>
+    <div class="auto end"><span>Usually ends <code>GREEN</code>, or <code>WAITING</code> on what is yours alone</span></div>
+  </div>
+</main>

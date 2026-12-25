@@ -2,12 +2,11 @@
 <meta charset="utf-8">
 <title>A hands-off review run</title>
 <link rel="stylesheet" href="term.css">
-<!-- What skills/ca-review/scripts/findings.ts printed over a `low --fsd` run on three sample
+<!-- What skills/ca-review/scripts/findings.ts printed over a `low --auto` run on three sample
      findings, one of which the arbiter declined: the first round, the second, and the close. The
      block that reprints the batch with its outcomes is cut, and lines are wrapped as a terminal 78
      columns wide would. -->
-<main class="art"><div class="you">/ca-review low --fsd</div><div class="reply"><b>R1</b> 🔎 certifying · low · 3 found · 3 new · ⚖️ 1 declined · checks at
-baseline
+<main class="art"><div class="you">/ca-review low --auto</div><div class="reply"><b>R1</b> 🔎 certifying · low · 3 found · 3 new · ⚖️ 1 declined · checks pass
 
 ⚖️ <i>“Two real bugs, both small to fix. The duplicated parser stays:
 merging it is a refactor of its own.”</i>
@@ -19,9 +18,9 @@ merging it is a refactor of its own.”</i>
   the last slot
   → A burst goes over the limit by a few requests</div>
 <div class="reply"><b>R2</b> 🔬 delta over F1, F2 · low · 0 found · 0 new · ⚖️ 0 declined · checks
-at baseline
+pass
 
 ⚖️ <i>“Settled: both fixes hold.”</i></div>
-<div class="reply"><code>GREEN: nothing left to fix or re-review, checks at baseline</code>
-Checks at baseline · ⚖️ 1 declined (ask for it)
+<div class="reply"><code>GREEN: nothing left to fix or re-review, checks pass</code>
+⚖️ 1 declined (ask for it)
 🧾 1 certifying pass, 1 delta round · fixed 2 correctness</div></main>
