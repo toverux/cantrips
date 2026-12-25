@@ -94,7 +94,7 @@ export type AgentRun = {
 /** The deputy's mode, as the model reports it through the loop tool. */
 export type DeputyMode = 'off' | 'deciding' | 'advisor'
 
-/** What a gate run is doing, as the script recorded it at its last save. */
+/** What a gate run is doing, as of the script's last save; `done` ended without edits. */
 export type GatePhase = 'reviewing' | 'fixing' | 'waiting' | 'green' | 'stopped' | 'done'
 
 /** The findings by where they stand; each finding counts once. */
@@ -107,23 +107,20 @@ export type GateCounts = {
   forYou: number
   queued: number
   /**
-   * Shown with no outcome yet and not queued: a report's findings, a one-shot fix's pending ones;
-   * and under `--fsd` the questions of worth parked for the arbiter.
+   * With no outcome yet and not queued, as the findings of a review that ended without edits; and
+   * under `--auto` the questions of worth parked for the arbiter.
    */
   open: number
-  /** Held back over a report's cap. */
-  held: number
 }
 
 /** A `/ca-review` run, as its state file records it. */
 export type GateView = {
   level: string
-  mode: string
-  /** A `--loop` run the user handed over with `--fsd`. */
+  /** A run the user handed over with `--auto`. */
   isAutonomous: boolean
   target: string
   phase: GatePhase
-  /** The rounds a `--loop` run reported; 0 before its first and in any other mode. */
+  /** The rounds the run reported; 0 before its first. */
   round: number
   counts: GateCounts
   verdicts: { confirmed: number; plausible: number; unverified: number; refuted: number }

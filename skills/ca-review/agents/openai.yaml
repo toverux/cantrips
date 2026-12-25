@@ -1,5 +1,5 @@
 interface:
   display_name: "Review"
-  short_description: "Effort-scaled, verified review of the changes since a fixed point"
+  short_description: "Effort-scaled, verified review of the changes since a fixed point, fixing what it finds"
 policy:
   allow_implicit_invocation: false

@@ -16,7 +16,6 @@ const LIMITS = { summary: 80, failure_scenario: 100 };
 const LEDGER_REASON = 200;
 const PRUNE_AFTER_MS = 7 * 24 * 60 * 60 * 1000;
 const LEVELS = ['inline', 'low', 'medium', 'high'];
-const MODES = ['report', 'fix', 'loop'];
 const QUALITY = ['reuse', 'simplification', 'efficiency', 'design', 'conventions'];
 const CATEGORIES = ['correctness', 'spec', ...QUALITY];
 const VERDICTS = ['confirmed', 'plausible', 'refuted'];
@@ -40,10 +39,9 @@ const LEGEND: [string, string][] = [
 ];
 
 type Level = 'inline' | 'low' | 'medium' | 'high';
-type Mode = 'report' | 'fix' | 'loop';
 type Handoff = 'fix' | 'round' | 'close';
 // What the run is doing as of its last save, which the loop panel mirrors rather than reading the order itself.
-type Phase = 'reviewing' | 'fixing' | 'waiting' | 'green' | 'stopped' | 'done';
+type Phase = 'reviewing' | 'fixing' | 'waiting' | 'green' | 'stopped' | 'done'; // done: ended without edits
 
 interface Option {
   choice: string;
@@ -53,7 +51,6 @@ interface Option {
 
 interface Finding {
   id: number;
-  held: boolean;
   location: string;
   also: string[];
   summary: string;
@@ -68,15 +65,16 @@ interface Finding {
   reason?: string;
   tried?: string;
   tried_yours?: boolean;
+  unproven?: boolean; // a fix that landed with no failing case, `tried` saying what blocked it
   route?: string;
   revision?: string; // a routed finding whose route annotated the spec: what the annotation recorded
   kind?: 'worth' | 'user'; // a parked finding: whether its fix is worth it, or what only the user can settle
-  // --loop only
   against?: number; // an arbiter's own finding: the finding whose applied fix it answers
   action?: string; // an arbiter's own finding: shrink or back out
   retried?: boolean; // came back once after its outcome and was queued again
   came_back?: boolean; // came back after its retry: parked for the user next
   answered_epoch?: number; // the epoch of its last answer, for asked_twice
+  answered_by?: 'arbiter' | 'user'; // whose question that answer settled
   with?: number[]; // a reverted batch parked as one item under this finding
 }
 
@@ -91,7 +89,13 @@ interface Refuted {
   reason: string;
 }
 
-interface Round {
+interface Checks {
+  checks: string;
+  failing: number; // the checks failing since before the run
+  accepted: number; // the checks the run broke and the user accepted
+}
+
+interface Round extends Checks {
   n: number;
   delta_over: number[] | null;
   level: Level;
@@ -101,7 +105,6 @@ interface Round {
   judged: boolean; // an arbiter's reply came with the round
   recertify: boolean; // the arbiter asked for one more certifying pass, and the run granted it
   unjudged: number[];
-  checks: string;
   trajectory?: string;
   settled_inline: number;
   spec: boolean;
@@ -114,17 +117,15 @@ interface Stop {
 
 interface State {
   level: Level;
-  mode: Mode;
   target: string;
   phase: Phase; // written at every save
-  due: boolean; // a certifying pass is due: at the start, where a stopped run is relaunched, once where the arbiter asks; a one-shot run's report clears it
+  due: boolean; // a certifying pass is due: at the start, where a stopped run is relaunched, once where the arbiter asks
   findings: Finding[];
   refuted: Refuted[];
-  // A run applying fixes only: working-tree snapshots, as tree IDs
+  // Working-tree snapshots, as tree IDs
   base?: string; // the tree the last reported gate call reviewed
   handed?: string; // the tree handed to the gate call in flight
-  // --loop only
-  autonomous: boolean; // --fsd: the arbiter rules the parked questions of worth, and the novelty stop never trips
+  autonomous: boolean; // --auto: the arbiter rules the parked questions of worth, and the novelty stop never trips
   queue: number[];
   rounds: Round[];
   epoch: number; // bumped when a stopped run continues, so its stop counts start fresh
@@ -133,6 +134,7 @@ interface State {
   stop: Stop | null;
   recertified: boolean; // the arbiter's one extra certifying pass is spent
   stopped: boolean; // close ended the run on its stop
+  no_edits: boolean; // the user asked for no edits: the first report ends the run, until they ask for the fixes
 }
 
 class InputError extends Error {}
@@ -180,6 +182,22 @@ function list(o: Json, key: string, where: string): unknown[] {
   if (value === undefined) return [];
   if (!Array.isArray(value)) throw new InputError(`${where}.${key}: expected an array`);
   return value;
+}
+
+function count(o: Json, key: string, where: string, required = true): number {
+  const value = o[key];
+  if (value === undefined || value === null) {
+    if (required) throw new InputError(`${where}.${key}: missing`);
+    return 0;
+  }
+  if (typeof value !== 'number' || !Number.isInteger(value) || value < 0) throw new InputError(`${where}.${key}: expected a whole number`);
+  return value;
+}
+
+function checksOf(input: Json): Checks {
+  const checks = choice(input, 'checks', CHECKS, 'input') as string;
+  if (checks === 'none') return { checks, failing: 0, accepted: 0 };
+  return { checks, failing: count(input, 'failing', 'input'), accepted: count(input, 'accepted', 'input', false) };
 }
 
 function options(o: Json, where: string): Option[] | undefined {
@@ -311,7 +329,14 @@ function statePath(session = envSession(), dir?: string): string {
 
 function load(file: string): State {
   if (!fs.existsSync(file)) throw new InputError('no run in this session and worktree: call start first');
-  return JSON.parse(fs.readFileSync(file, 'utf8')) as State;
+  const state = JSON.parse(fs.readFileSync(file, 'utf8')) as State;
+  if (isOldShape(state)) throw new InputError("this session's run is from an older version of the gate: call start");
+  return state;
+}
+
+// A state written before the gate had one mode names its mode, and is never continued.
+function isOldShape(state: object): boolean {
+  return 'mode' in state;
 }
 
 // A hand-off's step waits beside the state file, named by its kind so the Stop hook finds it by a glob.
@@ -447,20 +472,18 @@ function scenarioLine(f: Finding): string {
   return f.action ? `${f.action}: ${f.failure_scenario}` : `→ ${f.failure_scenario}`;
 }
 
-function reportRow(state: State, f: Finding): string {
-  const lines = [scenarioLine(f)];
-  if (f.ruling === 'decline') lines.push(declineLine(f));
-  // Under --fix the route is asked when the batch lands; a report-only run leaves it to the user now.
-  return row(f, lines, state.mode === 'report' ? f.options : undefined);
+function reportRow(f: Finding, routes = false): string {
+  const lines = f.ruling === 'decline' ? [scenarioLine(f), declineLine(f)] : [scenarioLine(f)];
+  return row(f, lines, routes && f.category === 'spec' ? f.options : undefined);
 }
 
-// Under --fsd a parked question of worth is the arbiter's to rule, and its row says so; a stop hands it back
+// Under --auto a parked question of worth is the arbiter's to rule, and its row says so; a stop hands it back
 // to the user, under the options every other parked item carries.
 function forArbiter(state: State, f: Finding): boolean {
   return state.autonomous && !state.stopped && f.kind === 'worth';
 }
 
-// Under --fsd, the parked questions of worth the arbiter has yet to rule.
+// Under --auto, the parked questions of worth the arbiter has yet to rule.
 function unruledWorth(state: State): Finding[] {
   return openParked(state).filter((f) => forArbiter(state, f));
 }
@@ -469,7 +492,7 @@ function outcomeRow(state: State, f: Finding): string {
   switch (f.outcome) {
     case 'fixed':
     case 'no_change_needed':
-      return row(f, [], undefined, true);
+      return row(f, f.unproven ? [`🧪 unproven: ${f.tried}`] : [], undefined, true);
     case 'skipped':
       // The arbiter's reasons carry their own ⚖️.
       return row(f, [f.reason?.startsWith('⚖️') ? f.reason : `⏭️ ${f.reason}`]);
@@ -539,45 +562,45 @@ interface Result {
 
 function start(file: string, input: Json): Result {
   const level = choice(input, 'level', LEVELS, 'input') as Level;
-  const mode = choice(input, 'mode', MODES, 'input') as Mode;
   const target = text(input, 'target', 'input') as string;
   const autonomous = optionalTrue(input, 'autonomous', 'input');
-  if (autonomous && mode !== 'loop') throw new InputError('input.autonomous: a --loop argument, so --fsd implies --loop');
   const fresh = optionalTrue(input, 'fresh', 'input');
+  const noEdits = optionalTrue(input, 'no_edits', 'input') === true;
   prune();
   let previous: State | undefined;
   try {
-    previous = mode === 'loop' && !fresh ? load(file) : undefined;
+    // A run at work may already be editing, so asking for no edits never continues one.
+    previous = !fresh && !noEdits ? load(file) : undefined;
   } catch {
-    // A missing or corrupt state starts a fresh run.
+    // A missing or corrupt state, or one of the old shape, starts a fresh run.
   }
-  if (previous?.mode === 'loop' && previous.stopped) {
-    // A --loop start over a stopped run continues it, IDs, ledgers and flag kept, stop counts fresh.
+  if (previous && reviewedOnly(previous)) previous = undefined;
+  if (previous?.stopped) {
+    // A start over a stopped run continues it, IDs, ledgers and flag kept, stop counts fresh.
     resume(previous);
     Object.assign(previous, { level, target, due: true, handed: snapshot(file), autonomous: autonomous ?? previous.autonomous ?? false });
     save(file, previous);
     const open = openParked(previous);
     const agent = [
       `state: ${file}`,
-      `continuing the stopped run from R${previous.rounds.length + 1}, its stop counts fresh${previous.autonomous ? ', --fsd standing' : ''}`,
+      `continuing the stopped run from R${previous.rounds.length + 1}, its stop counts fresh${previous.autonomous ? ', --auto standing' : ''}`,
     ];
     if (open.length) agent.push(`still parked: ${ids(open)}`);
     return { user: '', agent: [...agent, 'next: run Scope, then a certifying pass', ...ledgerLines(previous)] };
   }
-  if (previous?.mode === 'loop' && phaseOf(previous) !== 'green') {
-    // A --loop start over a run still at work or waiting on the user picks it up where it stands, since starting
+  if (previous && phaseOf(previous) !== 'green') {
+    // A start over a run still at work or waiting on the user picks it up where it stands, since starting
     // over would discard its findings, IDs and ledgers; a stop tripped in it still waits for its round to end.
     return { user: '', agent: [`state: ${file}`, ...pickedUp(file, previous, autonomous)] };
   }
   fs.rmSync(sideStore(file), { recursive: true, force: true });
   const run: State = {
     level,
-    mode,
     target,
     phase: 'reviewing',
     findings: [],
     refuted: [],
-    handed: mode === 'report' ? undefined : snapshot(file),
+    handed: snapshot(file),
     autonomous: autonomous === true,
     queue: [],
     rounds: [],
@@ -588,12 +611,13 @@ function start(file: string, input: Json): Result {
     due: true,
     recertified: false,
     stopped: false,
+    no_edits: noEdits,
   };
   save(file, run);
   return { user: '', agent: [`state: ${file}`, 'next: run Scope and the gate, then call report'] };
 }
 
-// The unfinished run's next step, recomputed from its state, since a step handed over before the --fsd switch may no
+// The unfinished run's next step, recomputed from its state, since a step handed over before the --auto switch may no
 // longer hold: the replies its parked findings wait on, else the one next() leads to.
 function pickedUp(file: string, state: State, autonomous: true | undefined): string[] {
   // The switch comes first, so the phase reads the run as it now goes on.
@@ -622,12 +646,19 @@ function resume(state: State): void {
   state.stopped = false;
 }
 
-// The --fsd switch hands the arbiter the parked questions of worth for the rest of the run, and lifts the one stop the
+// The --auto switch hands the arbiter the parked questions of worth for the rest of the run, and lifts the one stop the
 // flag never trips; a churn stop stands.
 function goHandsOff(state: State): void {
   state.autonomous = true;
   if (state.stop?.condition === 'fourth_novel_round') state.stop = null;
 }
+
+// A review without edits past its report: it stays ended, whatever is recorded on it, until resume goes on with it.
+function reviewedOnly(state: State): boolean {
+  return state.no_edits && state.rounds.length > 0;
+}
+
+const STAYS_ENDED = 'recorded: the review stays ended; call resume once the user asks for the fixes';
 
 // A reverted batch's other findings wait under the finding it parked as, so only that one is open.
 function openParked(state: State): Finding[] {
@@ -637,11 +668,11 @@ function openParked(state: State): Finding[] {
 
 function report(file: string, input: Json): Result {
   const state = load(file);
-  const loop = state.mode === 'loop';
-  if (loop && state.stopped) throw new InputError('the run stopped: answers or a --loop start continues it');
+  if (state.stopped) throw new InputError('the run stopped: answers or a new start continues it');
+  if (reviewedOnly(state)) throw new InputError('the review ended without edits: call resume once the user asks for the fixes');
   const agent: string[] = [];
   let level = state.level;
-  if (loop && input.level !== undefined) {
+  if (input.level !== undefined) {
     level = choice(input, 'level', LEVELS, 'input') as Level;
     if (input.delta_over === undefined && LEVELS.indexOf(level) < LEVELS.indexOf(state.level)) {
       throw new InputError(`input.level: a certifying pass runs at the invoked level, ${state.level}`);
@@ -655,17 +686,11 @@ function report(file: string, input: Json): Result {
   const arbiter = input.arbiter === undefined ? undefined : object(input.arbiter, 'input.arbiter');
   const judged = arbiter !== undefined;
   const rulings = arbiterRulings(arbiter ?? {});
-  const verifiers = input.verifiers === undefined ? undefined : object(input.verifiers, 'input.verifiers');
-  const verifierCount = verifiers ? (verifiers.count ?? 0) : 0;
-  if (typeof verifierCount !== 'number' || !Number.isInteger(verifierCount) || verifierCount < 0) {
-    throw new InputError('input.verifiers.count: expected a whole number');
-  }
-  const grouping = verifiers && verifierCount > 0 ? text(verifiers, 'grouping', 'input.verifiers') : undefined;
   if (typeof input.spec !== 'boolean') throw new InputError('input.spec: expected true or false');
 
-  const checks = loop ? (choice(input, 'checks', CHECKS, 'input') as string) : '';
+  const checks = checksOf(input);
   const deltaOver =
-    loop && input.delta_over !== undefined
+    input.delta_over !== undefined
       ? list(input, 'delta_over', 'input').map((raw, i) => findingId(state, raw, `input.delta_over[${i}]`).id)
       : null;
   // The diff a delta round is handed spans every fix since the last gate call, so the round covers them all.
@@ -696,7 +721,6 @@ function report(file: string, input: Json): Result {
     // The arbiter's earlier decline of this finding, which the new ruling replaces under the finding's own ID.
     let declinedBefore: Finding | undefined;
     if (c.same_as !== undefined) {
-      if (!loop) throw new InputError(`${where}.same_as: only a --loop run tags re-finds`);
       const earlier = findingId(state, c.same_as, `${where}.same_as`);
       if (arbiterSkipped(earlier)) {
         declinedBefore = earlier;
@@ -711,7 +735,6 @@ function report(file: string, input: Json): Result {
     const category = choice(c, 'category', CATEGORIES, where) as string;
     const found: Finding = {
       id: 0,
-      held: false,
       location: loc,
       also: list(c, 'also', where).map((a, j) => {
         if (typeof a !== 'string' || !a) throw new InputError(`${where}.also[${j}]: expected a location string`);
@@ -741,31 +764,26 @@ function report(file: string, input: Json): Result {
       finding.outcome = 'skipped';
       finding.reason = declineLine(finding);
     } else if (state.autonomous && category === 'spec' && !finding.options) {
-      throw new InputError(`${where}.options: under --fsd a spec finding carries its routes as options, since the run takes the recommended one`);
+      throw new InputError(`${where}.options: under --auto a spec finding carries its routes as options, since the run takes the recommended one`);
+    } else if (state.no_edits && category === 'spec' && !finding.options) {
+      throw new InputError(`${where}.options: a review without edits shows a spec finding's two routes`);
     }
     const into = declinedBefore ? reruled : fresh;
     if (!into.includes(finding)) into.push(finding);
   });
-  const own = loop && arbiter ? arbiterFindings(state, arbiter, agent) : [];
+  const own = arbiter ? arbiterFindings(state, arbiter, agent) : [];
 
-  // Under --loop the cap sizes each batch rather than the report, so nothing is held back; a decline takes
-  // no row, so it takes no place under the cap either.
   const kept = [...fresh, ...own];
-  const cap = CAPS[state.level];
-  let rows = 0;
   kept.forEach((f, i) => {
     f.id = state.findings.length + i + 1;
-    f.held = !loop && f.ruling !== 'decline' && rows++ >= cap;
   });
   state.findings.push(...kept);
   agent.push(...warnings(kept));
 
   const ruled = [...fresh, ...reruled];
   const declined = ruled.filter((f) => f.ruling === 'decline');
-  // Every run applying fixes has an arbiter, so a finding it left unruled is named unjudged.
-  const unjudged = state.mode !== 'report' ? ruled.filter((f) => !f.ruling) : [];
-  // A report-only run takes no snapshot and holds none, so nothing of its tree ever reads as changed.
-  const tree = state.mode === 'report' ? undefined : snapshot(file);
+  const unjudged = ruled.filter((f) => !f.ruling);
+  const tree = snapshot(file);
   const moved = tree !== (state.handed ?? state.base);
   const flag = (result: Result): Result =>
     moved ? { ...result, user: `${MOVED}\n\n${result.user}`, beside: [MOVED_AGENT] } : result;
@@ -773,68 +791,28 @@ function report(file: string, input: Json): Result {
   // nothing reviewed no tree, and leaves that start where it was.
   if (state.handed && deltaOver?.length !== 0) state.base = state.handed;
   state.handed = undefined;
-  if (loop) {
-    const round: Round = {
-      n: state.rounds.length + 1,
-      delta_over: deltaOver,
-      level,
-      found: ruled.length + refound.length + own.length,
-      new: kept.length,
-      declined: declined.length,
-      judged,
-      recertify: false,
-      unjudged: unjudged.map((f) => f.id),
-      checks,
-      trajectory: arbiter ? text(arbiter, 'trajectory', 'input.arbiter', false) : undefined,
-      settled_inline: settledInline,
-      spec: input.spec as boolean,
-    };
-    if (arbiter?.recertify !== undefined && typeof arbiter.recertify !== 'boolean') {
-      throw new InputError('input.arbiter.recertify: expected true or false');
-    }
-    return flag(loopRound(file, state, tree as string, round, fresh, own, refound, reruled, agent, arbiter?.recertify === true));
+  const round: Round = {
+    n: state.rounds.length + 1,
+    delta_over: deltaOver,
+    level,
+    found: ruled.length + refound.length + own.length,
+    new: kept.length,
+    declined: declined.length,
+    judged,
+    recertify: false,
+    unjudged: unjudged.map((f) => f.id),
+    ...checks,
+    trajectory: arbiter ? text(arbiter, 'trajectory', 'input.arbiter', false) : undefined,
+    settled_inline: settledInline,
+    spec: input.spec as boolean,
+  };
+  if (arbiter?.recertify !== undefined && typeof arbiter.recertify !== 'boolean') {
+    throw new InputError('input.arbiter.recertify: expected true or false');
   }
-
-  // The report rows what the run acts on; its declines are a footer count, listed by held on request.
-  const shown = kept.filter((f) => !f.held && f.ruling !== 'decline');
-  const held = kept.filter((f) => f.held);
-
-  const classes = classCounts(shown);
-  const footer = [classes ? `Kept ${classes}` : 'Kept no findings'];
-  if (held.length) footer.push(`${ids(held)} held back (ask for ${held.length === 1 ? 'it' : 'them'})`);
-  if (unverified) {
-    footer.push('single pass, unverified');
-  } else {
-    const verification = [
-      settledInline ? `${settledInline} settled inline` : '',
-      verifierCount ? `${plural(verifierCount, 'verifier')} (by ${grouping})` : '',
-    ].filter(Boolean);
-    if (verification.length) footer.push(verification.join(', '));
-  }
-  if (!input.spec) footer.push('no spec available');
-  if (declined.length) footer.push(`⚖️ ${declined.length} declined (ask for ${declined.length === 1 ? 'it' : 'them'})`);
-  if (unjudged.length) footer.push(`⚖️ unjudged: ${ids(unjudged)}`);
-
-  const body = shown.map((f) => reportRow(state, f)).join('\n');
-  const user = withLegend([body, footer.join(' · ')].filter(Boolean).join('\n\n'));
-
-  state.due = false;
-  save(file, state);
-  if (state.mode === 'report') {
-    agent.push('next: nothing to apply; call outcomes when a finding gets fixed later in this session');
-  } else {
-    const apply = shown.filter((f) => f.category !== 'spec');
-    const spec = shown.filter((f) => f.category === 'spec');
-    if (apply.length) agent.push(`next: apply ${ids(apply)} in ID order`);
-    agent.push(...routeAdvice(state, spec));
-    agent.push(shown.length ? `then: call outcomes over ${ids(shown)}` : 'next: close with the flow pointer');
-  }
-  if (held.length) agent.push(`held back: ${ids(held)}; call held when the user asks for them`);
-  if (declined.length) agent.push(`declined by the arbiter: ${ids(declined)}; call held when the user asks for them`);
-  return flag({ user, agent, handoff: state.mode === 'fix' && shown.length ? 'fix' : undefined });
+  return flag(loopRound(file, state, tree, round, fresh, own, refound, reruled, agent, arbiter?.recertify === true));
 }
 
-// A spec finding's route is the user's to pick, so it parks; under --fsd the run takes the recommended one, and
+// A spec finding's route is the user's to pick, so it parks; under --auto the run takes the recommended one, and
 // the advice names it wherever the finding carries its routes.
 function routeAdvice(state: State, spec: Finding[]): string[] {
   const taken = spec.filter((f) => state.autonomous && f.options);
@@ -845,7 +823,7 @@ function routeAdvice(state: State, spec: Finding[]): string[] {
       const i = (f.options as Option[]).findIndex((o) => o.recommended);
       return `F${f.id} (${letter(i)}: ${(f.options as Option[])[i].choice.replace(/\.$/, '')})`;
     });
-    out.push(`next: take the recommended route of ${routes.join(', ')}, as LOOP.md's Hands off says`);
+    out.push(`next: take the recommended route of ${routes.join(', ')}, as SKILL.md's Hands off says`);
   }
   if (parked.length) out.push(`next: park ${ids(parked)} with the two routes as options, since the user picks the route`);
   return out;
@@ -873,7 +851,6 @@ function arbiterFindings(state: State, arbiter: Json, agent: string[]): Finding[
     answered.add(fix.id);
     const own: Finding = {
       id: 0,
-      held: false,
       location: fix.location,
       also: [],
       summary,
@@ -921,7 +898,7 @@ function loopRound(
   state.queue.unshift(...stood.map((f) => f.id));
 
   // fourth_novel_round counts gate calls past the run's first that left, after declines, a finding none before had;
-  // under --fsd the user asked for green however many rounds it takes, so the count never stops the run.
+  // under --auto the user asked for green however many rounds it takes, so the count never stops the run.
   if (round.n > 1 && queued.length) {
     state.novel_rounds.push(round.n);
     if (state.novel_rounds.length >= 4 && !state.stop && !state.autonomous) {
@@ -934,32 +911,51 @@ function loopRound(
   if (asked && !state.recertified) state.due = state.recertified = round.recertify = true;
   state.record = [];
   state.rounds.push(round);
+  // One that kept nothing has nothing to hold back, so it ends as any other run.
+  if (!state.queue.length) state.no_edits = false;
+  if (reviewedOnly(state)) {
+    save(file, state);
+    const ended = 'ended: the review stops here without edits; end your message on the block, with no flow pointer';
+    return { user: reviewedBlock(state, round, [...queued, ...revived]), agent: [...agent, ended] };
+  }
   const step = next(file, state, !certifying, () => tree);
   save(file, state);
 
   const back = retry.filter((f) => !f.came_back);
   if (back.length) agent.push(`retry: ${ids(back)} came back after ${back.length === 1 ? 'its' : 'their'} outcome, queued for one retry`);
   // The block rows only what the run acts on; its declines are a header count.
-  return { user: roundBlock(state, round, [...queued, ...revived]), agent: [...step.lead, ...agent, ...step.lines], handoff: step.handoff };
+  return { user: roundBlock(round, [...queued, ...revived]), agent: [...step.lead, ...agent, ...step.lines], handoff: step.handoff };
 }
 
-function checksText(checks: string): string {
-  return checks === 'none' ? 'no checks' : checks === 'red' ? 'checks red' : 'checks at baseline';
+// How the checks stand, in the words a round's header, the verdict line and a stop's closing share.
+function checksText({ checks, failing, accepted }: Checks): string {
+  if (checks === 'none') return 'no checks';
+  if (checks === 'red') return 'checks red';
+  if (failing) return `${plural(failing, 'check')} failing as before the run${accepted ? `, ${accepted} more accepted` : ''}`;
+  return accepted ? `${plural(accepted, 'check')} failing, accepted` : 'checks pass';
 }
 
-function roundBlock(state: State, round: Round, rows: Finding[]): string {
+// The block a review without edits ends on: its round, its count, and the declines a closing would list.
+function reviewedBlock(state: State, round: Round, rows: Finding[]): string {
+  const line = `\`REVIEWED: ${plural(rows.length, 'finding')}, nothing edited\` · say "fix them" to go on`;
+  const declines = state.findings.filter(listedDecline).map((f) => outcomeRow(state, f));
+  return withLegend([roundBlock(round, rows, true), line, declines.join('\n')].filter(Boolean).join('\n\n'));
+}
+
+// A spec finding's routes are asked when it parks; a review without edits shows them now, for the user's reply.
+function roundBlock(round: Round, rows: Finding[], routes = false): string {
   const scope = round.delta_over ? `🔬 delta over ${ids(round.delta_over) || 'nothing'}` : '🔎 certifying';
   const parts = [`**R${round.n}** ${scope}`, round.level, `${round.found} found`, `${round.new} new`];
   if (round.judged) parts.push(`⚖️ ${round.declined} declined`);
   if (round.recertify) parts.push('⚖️ asks a certifying pass');
-  parts.push(checksText(round.checks));
+  parts.push(checksText(round));
   if (round.unjudged.length) parts.push(`⚖️ unjudged: ${ids(round.unjudged)}`);
   let head = parts.join(' · ');
   if (round.trajectory) head += `\n\n⚖️ *“${round.trajectory}”*`;
-  return [head, rows.map((f) => reportRow(state, f)).join('\n')].filter(Boolean).join('\n\n');
+  return [head, rows.map((f) => reportRow(f, routes)).join('\n')].filter(Boolean).join('\n\n');
 }
 
-// The loop's order, which LOOP.md leaves to these lines: certify the whole target once, apply the next batch, run a
+// The loop's order, which SKILL.md leaves to these lines: certify the whole target once, apply the next batch, run a
 // delta round over what it fixed, and close once nothing is left of either; a stop ends the run once its round ends.
 // A gate call handed over reviews the tree `tree` yields, the caller's snapshot, taken only where a gate call comes
 // next, and a delta round the diff that leads to it from the tree the last gate call reviewed, so consecutive diffs
@@ -979,7 +975,7 @@ function next(file: string, state: State, roundEnd: boolean, tree: () => string)
   const out: string[] = [];
   // A red the last gate call reported is settled first, lest the next batch take the blame for it.
   const red = !record.length && state.rounds.at(-1)?.checks === 'red';
-  if (red) out.push('next: settle the red checks as LOOP.md says');
+  if (red) out.push('next: settle the red checks as SKILL.md says');
   const worth = unruledWorth(state);
   let handoff: Handoff | undefined;
   if (record.length) {
@@ -989,7 +985,7 @@ function next(file: string, state: State, roundEnd: boolean, tree: () => string)
     const where = record.map((f) => `F${f.id} ${sites(f, ' + ')}`).join(', ');
     const over = `call report with delta_over ${JSON.stringify(record.map((f) => `F${f.id}`))} (${where})`;
     out.push(
-      'next: run the checks, settling a red batch as LOOP.md says and then calling outcomes over any edit repaired or backed out, which hands the round a fresh diff',
+      'next: run the checks, settling a red batch as SKILL.md says and then calling outcomes over any edit repaired or backed out, which hands the round a fresh diff',
       // A batch whose edits no snapshot sees, an ignored file's say, would be handed a diff that prints nothing.
       state.base === state.handed
         ? `then: the batch changed nothing the tree shows; ${over} and no candidates`
@@ -999,7 +995,7 @@ function next(file: string, state: State, roundEnd: boolean, tree: () => string)
     handoff = 'fix';
     out.push(...batchAdvice(state));
   } else if (!stop && !blocked(state)) {
-    // close needs no input here, so nothing is handed over: the agent calls it in the same turn. A question of worth
+    // close needs no `standing` here, so nothing is handed over: the agent calls it in the same turn. A question of worth
     // the arbiter has yet to rule rides a gate call's message; with none due, it goes in a message of its own.
     out.push(
       worth.length
@@ -1048,18 +1044,12 @@ function blocked(state: State): string | undefined {
   if (state.rounds.at(-1)?.checks === 'red') return 'the checks are red';
 }
 
-// The run's phase after a call, in next()'s order: a one-shot run reviews, fixes what it showed, then waits on what
-// it parked; a --loop run re-reviews its fixes, applies its queue, settles a red, certifies, has the arbiter rule
-// its questions of worth under --fsd, then waits on what it parked.
+// The run's phase after a call, in next()'s order: it re-reviews its fixes, applies its queue, settles a red,
+// certifies, has the arbiter rule its questions of worth under --auto, then waits on what it parked.
 function phaseOf(state: State): Phase {
   const waiting = openParked(state).some((f) => !forArbiter(state, f));
-  if (state.mode !== 'loop') {
-    if (state.due) return 'reviewing';
-    if (state.mode !== 'fix') return 'done';
-    if (state.findings.some((f) => !f.held && !f.outcome)) return 'fixing';
-    return waiting ? 'waiting' : 'done';
-  }
   if (state.stopped) return 'stopped';
+  if (reviewedOnly(state)) return 'done';
   if (pendingRecord(state).length) return 'reviewing';
   if (state.queue.length || state.rounds.at(-1)?.checks === 'red') return 'fixing';
   if (state.due || unruledWorth(state).length) return 'reviewing';
@@ -1096,9 +1086,13 @@ function arbiterSkipped(f: Finding): boolean {
   return f.outcome === 'skipped' && f.ruling === 'decline';
 }
 
-// The declines a loop's closing rows beside the count: a confirmed defect left standing is the user's to know of.
+// The declines a closing rows beside the count: a confirmed defect left standing is the user's to know of.
 function listedDecline(f: Finding): boolean {
   return arbiterSkipped(f) && f.verdict === 'confirmed' && !QUALITY.includes(f.category);
+}
+
+function landedUnproven(f: Finding): boolean {
+  return f.outcome === 'fixed' && f.unproven === true;
 }
 
 // The disposition ledger's standing entries: what the run settled without a change to the tree.
@@ -1129,7 +1123,6 @@ function ledgerLines(state: State): string[] {
 
 function outcomes(file: string, input: Json): Result {
   const state = load(file);
-  const loop = state.mode === 'loop';
   const batch: Finding[] = [];
   list(input, 'outcomes', 'input').forEach((raw, i) => {
     const where = `input.outcomes[${i}]`;
@@ -1151,6 +1144,14 @@ function outcomes(file: string, input: Json): Result {
     f.route = outcome === 'routed' ? text(o, 'route', where) : undefined;
     f.revision = outcome === 'routed' ? text(o, 'revision', where, false) : undefined;
     f.kind = undefined;
+    // An overruled decline is the user's finding from here on, whatever becomes of it.
+    if (outcome !== 'skipped' && f.ruling === 'decline') f.ruling = undefined;
+    f.unproven = optionalTrue(o, 'unproven', where);
+    if (f.unproven) {
+      if (outcome !== 'fixed') throw new InputError(`${where}.unproven: marks a fixed outcome only`);
+      f.tried = text(o, 'tried', where, false) ?? f.tried;
+      if (!f.tried) throw new InputError(`${where}.tried: say what blocked the case of an unproven fix`);
+    }
     if (outcome === 'parked') {
       f.evidence = text(o, 'evidence', where, false) ?? f.evidence;
       f.tried = text(o, 'tried', where, false);
@@ -1171,11 +1172,15 @@ function outcomes(file: string, input: Json): Result {
         if (!f.tried) throw new InputError(`${where}.tried: say what the reverted batch tried`);
         for (const id of f.with) Object.assign(byId(state, id), { outcome: 'parked', kind: f.kind });
       }
-      // asked_twice: a finding about to reach the user again after they answered it, a reverted batch counting as its item.
-      const again = [f.id, ...(f.with ?? [])].filter((id) => byId(state, id).answered_epoch === state.epoch);
+      // asked_twice: a finding about to be asked again after its answer, a reverted batch counting as its item. A
+      // question of worth the arbiter meets for the first time is not one, whoever settled the finding's route before.
+      const again = [f.id, ...(f.with ?? [])].filter((id) => {
+        const { answered_epoch, answered_by } = byId(state, id);
+        return answered_epoch === state.epoch && !(answered_by === 'user' && forArbiter(state, f));
+      });
       // A pending novelty stop may lapse, so it gives way to this one.
       const free = !state.stop || state.stop.condition === 'fourth_novel_round';
-      if (loop && again.length && free) state.stop = { condition: 'asked_twice', tripped: ids(again) };
+      if (again.length && free) state.stop = { condition: 'asked_twice', tripped: ids(again) };
     }
     if (outcome === 'fixed' && f.action === 'back out') {
       // A back-out turns the finding whose fix it removed to skipped, with the arbiter's reason.
@@ -1187,51 +1192,35 @@ function outcomes(file: string, input: Json): Result {
   });
   if (!batch.length) throw new InputError('input.outcomes: give at least one outcome');
   const record = batch.filter(changed);
-  if (loop) {
-    const gone = new Set(batch.flatMap((f) => [f.id, ...(f.with ?? [])]));
-    state.queue = state.queue.filter((id) => !gone.has(id));
-    state.record = [...new Set([...state.record, ...record.map((f) => f.id)])];
-  }
-  const step = loop && !state.stopped ? next(file, state, roundEnded(state), () => snapshot(file)) : undefined;
+  const gone = new Set(batch.flatMap((f) => [f.id, ...(f.with ?? [])]));
+  state.queue = state.queue.filter((id) => !gone.has(id));
+  state.record = [...new Set([...state.record, ...record.map((f) => f.id)])];
+  const step = !state.stopped && !reviewedOnly(state) ? next(file, state, roundEnded(state), () => snapshot(file)) : undefined;
   save(file, state);
 
-  const rows = batch.sort((a, b) => a.id - b.id).map((f) => outcomeRow(state, f)).join('\n');
-  // Under --loop the legend rides only on the closing report, so a long run does not repeat it.
-  const user = loop ? rows : withLegend(rows);
+  const user = batch.sort((a, b) => a.id - b.id).map((f) => outcomeRow(state, f)).join('\n');
   const agent: string[] = [];
   const parked = batch.filter((f) => f.outcome === 'parked');
-  if (loop) {
-    const worth = parked.filter((f) => forArbiter(state, f));
-    const theirs = parked.filter((f) => !worth.includes(f));
-    if (worth.length) agent.push(`parked for the arbiter: ${ids(worth)}`);
-    if (theirs.length) agent.push(`parked: ${ids(theirs)}; keep working, and fold the user's answers in through answers at a round boundary`);
-    // A fix after a STOP is re-reviewed only where the user continues the run, never by waking the agent into a round.
-    if (!step) return { user, agent: [...agent, 'next: the run stopped; answers or a --loop start continues it'] };
-    return { user, agent: [...step.lead, ...agent, ...step.lines], handoff: step.handoff };
-  }
-  const pending = state.findings.filter((f) => !f.held && !f.outcome);
-  const waiting = openParked(state);
-  if (waiting.length) {
-    agent.push(`next: wait for the user's answers on ${ids(waiting)}, then call outcomes with what each led to`);
-  }
-  if (state.mode === 'fix' && pending.length) agent.push(`no outcome yet: ${ids(pending)}`);
-  if (!waiting.length && !(state.mode === 'fix' && pending.length)) agent.push('next: close with the flow pointer');
-  return { user, agent };
+  const worth = parked.filter((f) => forArbiter(state, f));
+  const theirs = parked.filter((f) => !worth.includes(f));
+  if (worth.length) agent.push(`parked for the arbiter: ${ids(worth)}`);
+  if (theirs.length) agent.push(`parked: ${ids(theirs)}; keep working, and fold the user's answers in through answers at a round boundary`);
+  if (reviewedOnly(state)) return { user, agent: [...agent, STAYS_ENDED] };
+  // A fix after a STOP is re-reviewed only where the user continues the run, never by waking the agent into a round.
+  if (!step) return { user, agent: [...agent, 'next: the run stopped; answers or a new start continues it'] };
+  return { user, agent: [...step.lead, ...agent, ...step.lines], handoff: step.handoff };
 }
 
 function held(file: string): Result {
   const state = load(file);
-  const found = state.findings.filter((f) => f.held || arbiterSkipped(f));
-  if (!found.length) return { user: 'Nothing was held back or declined.', agent: [] };
-  const rows = found.map((f) => (f.outcome && !arbiterSkipped(f) ? outcomeRow(state, f) : reportRow(state, f)));
+  const found = state.findings.filter(arbiterSkipped);
+  if (!found.length) return { user: 'Nothing was declined.', agent: [] };
+  const rows = found.map((f) => reportRow(f));
   return { user: withLegend(rows.join('\n')), agent: [] };
 }
 
 function answers(file: string, input: Json): Result {
   const state = load(file);
-  if (state.mode !== 'loop') {
-    throw new InputError('answers folds replies into a --loop run; elsewhere, call outcomes with what each answer led to');
-  }
   const autonomous = optionalTrue(input, 'autonomous', 'input');
   const replies = list(input, 'answers', 'input');
   if (!replies.length && !autonomous) throw new InputError('input.answers: give at least one answer');
@@ -1245,22 +1234,30 @@ function answers(file: string, input: Json): Result {
     if (arbiterSkipped(f)) {
       throw new InputError(`${where}.id: F${f.id} was declined by the arbiter: to overrule it, apply the fix and call outcomes`);
     }
-    if (!openParked(state).includes(f)) {
+    // A review without edits parks nothing, so a reply to it answers a finding still queued.
+    const isQueued = reviewedOnly(state) && state.queue.includes(f.id);
+    if (!openParked(state).includes(f) && !isQueued) {
       throw new InputError(`${where}.id: F${f.id} is not waiting on an answer`);
     }
     const action = choice(o, 'action', ['queue', 'skip'], where) as string;
     const reason = text(o, 'reason', where, action === 'skip');
+    const answered_by = forArbiter(state, f) ? 'arbiter' : 'user';
     for (const m of [f, ...(f.with ?? []).map((id) => byId(state, id))]) {
-      m.answered_epoch = state.epoch;
+      Object.assign(m, { answered_epoch: state.epoch, answered_by });
       if (action === 'queue') {
         Object.assign(m, { outcome: undefined, reason: undefined });
-        state.queue.push(m.id);
+        if (!isQueued) state.queue.push(m.id);
       } else {
         Object.assign(m, { outcome: 'skipped', reason });
+        state.queue = state.queue.filter((id) => id !== m.id);
       }
     }
     f.with = undefined;
   });
+  if (reviewedOnly(state)) {
+    save(file, state);
+    return { user: '', agent: [STAYS_ENDED] };
+  }
   // A gate call already in flight keeps the tree it was handed, so an edit made since still shows at its report.
   const step = next(file, state, roundEnded(state), () => state.handed ?? snapshot(file));
   save(file, state);
@@ -1269,7 +1266,9 @@ function answers(file: string, input: Json): Result {
 
 function close(file: string, input: Json): Result {
   const state = load(file);
-  if (state.mode !== 'loop') throw new InputError('close ends a --loop run; a one-shot run ends on its flow pointer');
+  // A red parked or accepted since the last report is in none, so the call may say how the checks now stand.
+  const stated = ['checks', 'failing', 'accepted'].some((key) => input[key] !== undefined);
+  const checks = stated ? checksOf(input) : (state.rounds.at(-1) as Checks);
   let line: string;
   let pointer: string;
   if (state.stop) {
@@ -1288,22 +1287,24 @@ function close(file: string, input: Json): Result {
     }
     state.queue = [];
     line = `STOP: ${state.stop.condition} — ${state.stop.tripped}`;
-    pointer = `pointer: /ca-review ${state.autonomous ? '--fsd' : '--loop'} (user-invoked) once the standing findings are settled, since nothing has reviewed the fixes since; answers or a --loop start continues this run with fresh stop counts`;
+    pointer = `pointer: /ca-review${state.autonomous ? ' --auto' : ''} (user-invoked) once the standing findings are settled, since nothing has reviewed the fixes since; answers or a new start continues this run with fresh stop counts`;
     state.stopped = true;
   } else {
     const worth = unruledWorth(state);
     const why = blocked(state) ?? (worth.length ? `${ids(worth)} await${worth.length === 1 ? 's' : ''} the arbiter's choice` : undefined);
     if (why) throw new InputError(`no ending reached: ${why}`);
+    state.no_edits = false;
     const open = openParked(state);
-    line = open.length
-      ? `WAITING: nothing left to fix or re-review, checks at baseline; ${open.length} parked — ${ids(open)}`
-      : 'GREEN: nothing left to fix or re-review, checks at baseline';
+    if (checks.checks === 'red' && !open.length) throw new InputError('input.checks: red, with nothing parked: settle it or park it for the user');
+    const said = checks.checks === 'none' ? 'the project has no checks' : checksText(checks);
+    line = `${open.length ? 'WAITING' : 'GREEN'}: nothing left to fix or re-review, ${said}`;
+    if (open.length) line += `; ${open.length} parked — ${ids(open)}`;
     pointer = open.length
       ? `pointer: none until the user answers ${ids(open)}; answers resumes this run`
       : 'pointer: /ca-commit (user-invoked), since every fix was re-reviewed';
   }
   save(file, state);
-  return { user: closingReport(state, line), agent: [pointer] };
+  return { user: closingReport(state, line, checks), agent: [pointer] };
 }
 
 // The routed findings whose route annotated the spec, each with what the annotation recorded.
@@ -1311,12 +1312,10 @@ function revisions(state: State): Finding[] {
   return state.findings.filter((f) => f.outcome === 'routed' && f.revision).sort((a, b) => a.id - b.id);
 }
 
-function closingReport(state: State, line: string): string {
+function closingReport(state: State, line: string, checks: Checks): string {
   const rounds = state.rounds;
-  const checks = rounds.at(-1)?.checks;
-  const qualifier = [
-    checks === 'none' ? 'The project has no checks' : checks === 'red' ? 'Checks red' : 'Checks at baseline',
-  ];
+  // GREEN and WAITING state the checks on their own line; a stop's verdict says nothing of them.
+  const qualifier = state.stopped ? [checksText(checks)] : [];
   const unverified = rounds.filter((r) => r.level === 'inline').map((r) => r.n);
   if (unverified.length) {
     qualifier.push(unverified.length === rounds.length ? 'every pass ran unverified' : `${ids(unverified, 'R')} ran unverified`);
@@ -1331,6 +1330,14 @@ function closingReport(state: State, line: string): string {
   const unjudged = rounds.filter((r) => r.unjudged.length).map((r) => r.n);
   if (unjudged.length) qualifier.push(`⚖️ ${ids(unjudged, 'R')} ran unjudged`);
 
+  // The arbiter's own findings never count, as in the fixes below.
+  for (const name of ['correctness', 'spec']) {
+    const left = state.findings.filter((f) => f.outcome === 'skipped' && !arbiterSkipped(f) && classOf(f) === name && !f.against);
+    if (left.length) qualifier.push(`${plural(left.length, `${name} finding`)} left unfixed: ${ids(left)}`);
+  }
+  const unproven = state.findings.filter((f) => landedUnproven(f) && !f.against);
+  if (unproven.length) qualifier.push(`${unproven.length} ${unproven.length === 1 ? 'fix' : 'fixes'} unproven: ${ids(unproven)}`);
+
   const certifying = rounds.filter((r) => !r.delta_over).length;
   const fixed = state.findings.filter((f) => f.outcome === 'fixed' && !f.against);
   const classes = classCounts(fixed);
@@ -1341,10 +1348,11 @@ function closingReport(state: State, line: string): string {
     settled ? `${settled} settled inline` : '',
     rounds.some((r) => r.spec) ? '' : 'no spec available',
   ].filter(Boolean);
-  const head = [`\`${line}\``, qualifier.join(' · '), ledger.join(' · ')].join('\\\n');
+  const qualified = qualifier.join(' · ');
+  const head = [`\`${line}\``, qualified.charAt(0).toUpperCase() + qualified.slice(1), ledger.join(' · ')].filter(Boolean).join('\\\n');
 
   const settledRows = state.findings
-    .filter((f) => standing(f) && (!arbiterSkipped(f) || listedDecline(f)))
+    .filter((f) => landedUnproven(f) || (standing(f) && (!arbiterSkipped(f) || listedDecline(f))))
     .map((f) => outcomeRow(state, f))
     .join('\n');
   const open = openParked(state).sort((a, b) => a.id - b.id);
@@ -1356,7 +1364,7 @@ function closingReport(state: State, line: string): string {
   const compound = revised.length
     ? `📝 **/ca-compound material** — the spec revisions this run annotated\n\n${revised.map((f) => `- **F${f.id}** \`${f.location}\`: ${f.revision}`).join('\n')}`
     : '';
-  const key = legend([qualifier.join(' '), settledRows, waiting].join('\n'));
+  const key = legend([qualified, settledRows, waiting].join('\n'));
   return [head, key, settledRows, waiting, compound].filter(Boolean).join('\n\n');
 }
 
@@ -1441,8 +1449,16 @@ function handOver(file: string, result: Result): void {
   emit(result.user, [...beside, ...result.agent], paste);
 }
 
-// The agent's own call, where the user resumed the run in place of the Stop hook.
+// The agent's own call, where the user resumed the run in place of the Stop hook, or asked for the fixes of a review
+// without edits, which goes on from there as any other run.
 function resumed(file: string): Result {
+  const state = load(file);
+  if (reviewedOnly(state)) {
+    state.no_edits = false;
+    const step = next(file, state, roundEnded(state), () => snapshot(file));
+    save(file, state);
+    return { user: '', agent: [...step.lead, ...step.lines] };
+  }
   return { user: '', agent: collect(file) ?? ['nothing handed over: no step is pending'] };
 }
 
@@ -1482,8 +1498,10 @@ function resumeHook(kind: string): void {
     if (typeof input.cwd === 'string') process.chdir(input.cwd);
     const sessions = [...new Set([envSession(), input.session_id].filter((s) => typeof s === 'string' && s))];
     for (const session of sessions.length ? (sessions as string[]) : [undefined]) {
-      const pending = handoffPath(statePath(session, dir), kind);
+      const file = statePath(session, dir);
+      const pending = handoffPath(file, kind);
       if (!fs.existsSync(pending)) continue;
+      if (isOldShape(JSON.parse(fs.readFileSync(file, 'utf8')))) return;
       if (Date.now() - fs.statSync(pending).mtimeMs >= HANDOFF_TTL_MS) return;
       const step = fs.readFileSync(pending, 'utf8');
       fs.rmSync(pending);

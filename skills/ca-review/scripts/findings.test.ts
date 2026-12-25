@@ -57,6 +57,8 @@ function sandbox(env: Record<string, string | undefined> = { CLAUDE_CODE_SESSION
   const hash = createHash('sha256').update(fs.realpathSync(repo)).digest('hex').slice(0, 12);
   const dir = path.join(tmp, 'state', 'cantrips', 'ca-review');
   const temp = path.join(tmp, `cantrips-${process.getuid?.() ?? ''}`, 'ca-review');
+  const file = path.join(dir, `test-session-${hash}.json`);
+  const state = () => JSON.parse(fs.readFileSync(file, 'utf8'));
   const pending = () => (fs.existsSync(dir) ? fs.readdirSync(dir).filter((n) => n.endsWith('.pending')) : []);
   // A hand-off's step is read as the Stop hook would deliver it; the file stays for the script to collect or drop.
   const call = (command: string, input?: unknown): Output => {
@@ -87,7 +89,7 @@ function sandbox(env: Record<string, string | undefined> = { CLAUDE_CODE_SESSION
     });
     return { status: run.status, stdout: run.stdout, stderr: run.stderr };
   };
-  return { dir, temp, repo, hash, git, write, call, hook, pending, cleanup: () => fs.rmSync(tmp, { recursive: true, force: true }) };
+  return { dir, temp, repo, hash, file, state, git, write, call, hook, pending, cleanup: () => fs.rmSync(tmp, { recursive: true, force: true }) };
 }
 
 function withSandbox(name: string, body: (s: ReturnType<typeof sandbox>) => void, env?: Record<string, string>) {
@@ -157,7 +159,7 @@ const ROUTES = [
 // ── start and state ────────────────────────────────────────────────────────────────────────────
 
 withSandbox('start keys the state file on the session and worktree, in a private directory', (s) => {
-  const out = s.call('start', { level: 'medium', mode: 'report', target: 'uncommitted changes' });
+  const out = s.call('start', { level: 'medium', target: 'uncommitted changes' });
   assert.equal(out.status, 0);
   assert.equal(out.user, '');
   assert.doesNotMatch(out.agent, /^paste:/m);
@@ -172,12 +174,12 @@ withSandbox('start keys the state file on the session and worktree, in a private
 withSandbox('a state home that refuses writes leaves the run in the temp directory', (s) => {
   if (process.getuid?.() === 0) return; // root writes through the read-only mode
   fs.mkdirSync(path.dirname(path.dirname(s.dir)), { mode: 0o500 });
-  const start = s.call('start', { level: 'medium', mode: 'report', target: 't' });
+  const start = s.call('start', { level: 'medium', target: 't' });
   assert.equal(start.status, 0);
   const file = path.join(s.temp, `test-session-${s.hash}.json`);
   assert.ok(start.agent.includes(`state: ${file}`));
   fs.chmodSync(path.dirname(path.dirname(s.dir)), 0o700); // a later call the sandbox does not hold
-  assert.equal(s.call('report', { spec: true, verifiers: { count: 1, grouping: 'file' }, candidates: [LRU] }).status, 0);
+  assert.equal(s.call('report', { spec: true, checks: 'baseline', failing: 0, candidates: [LRU] }).status, 0);
   assert.ok(fs.existsSync(file));
   assert.ok(!fs.existsSync(s.dir));
 });
@@ -190,7 +192,7 @@ withSandbox('a per-user directory that is not a real directory of the user fault
   fs.utimesSync(old, new Date(0), new Date(0));
   fs.symlinkSync(elsewhere, path.dirname(s.dir));
   const mode = fs.statSync(elsewhere).mode;
-  const out = s.call('start', { level: 'medium', mode: 'report', target: 't' });
+  const out = s.call('start', { level: 'medium', target: 't' });
   assert.equal(out.status, 1);
   assert.match(out.agent, /is not a directory of your own/);
   assert.ok(fs.existsSync(old));
@@ -200,7 +202,7 @@ withSandbox('a per-user directory that is not a real directory of the user fault
 withSandbox(
   'without a session variable the worktree hash alone names the state file',
   (s) => {
-    s.call('start', { level: 'low', mode: 'report', target: 't' });
+    s.call('start', { level: 'low', target: 't' });
     assert.deepEqual(fs.readdirSync(s.dir), [`${s.hash}.json`]);
   },
   {},
@@ -209,19 +211,19 @@ withSandbox(
 withSandbox(
   'under Codex the thread id keys the state file',
   (s) => {
-    s.call('start', { level: 'low', mode: 'report', target: 't' });
+    s.call('start', { level: 'low', target: 't' });
     assert.deepEqual(fs.readdirSync(s.dir), [`thread-1-${s.hash}.json`]);
   },
   { CODEX_THREAD_ID: 'thread-1', CODEX_SESSION_ID: 'root-1' },
 );
 
-withSandbox('start replaces the previous run, IDs and held findings included', (s) => {
-  s.call('start', { level: 'inline', mode: 'report', target: 't' });
-  s.call('report', { spec: true, candidates: [1, 2, 3, 4, 5, 6].map((n) => bug(n)) });
-  s.call('start', { level: 'medium', mode: 'report', target: 't' });
-  const out = s.call('report', { spec: true, verifiers: { count: 1, grouping: 'file' }, candidates: [bug(7)] });
+withSandbox('a fresh start replaces the previous run, its IDs and declines included', (s) => {
+  s.call('start', { level: 'medium', target: 't' });
+  s.call('report', { ...VERIFIED, ...judged([fix(1), bug(2, { ruling: 'decline', opinion: 'rare' })]) });
+  s.call('start', { level: 'medium', target: 't', fresh: true });
+  const out = s.call('report', { ...VERIFIED, candidates: [bug(7)] });
   assert.match(out.user, /^- \*\*F1\*\* 🐛 `src\/f7\.ts:7`/m);
-  assert.equal(s.call('held').user, 'Nothing was held back or declined.');
+  assert.equal(s.call('held').user, 'Nothing was declined.');
 });
 
 withSandbox('start prunes state files older than a week and keeps the rest', (s) => {
@@ -232,148 +234,75 @@ withSandbox('start prunes state files older than a week and keeps the rest', (s)
   fs.writeFileSync(recent, '{}');
   const eightDaysAgo = new Date(Date.now() - 8 * 24 * 60 * 60 * 1000);
   fs.utimesSync(old, eightDaysAgo, eightDaysAgo);
-  s.call('start', { level: 'low', mode: 'report', target: 't' });
+  s.call('start', { level: 'low', target: 't' });
   assert.ok(!fs.existsSync(old));
   assert.ok(fs.existsSync(recent));
 });
 
-// ── report ─────────────────────────────────────────────────────────────────────────────────────
-
-withSandbox('report renders rows, the legend of used emojis, declines and the footer', (s) => {
-  s.call('start', { level: 'medium', mode: 'fix', target: 'uncommitted changes' });
-  const out = s.call('report', {
-    spec: true,
-    verifiers: { count: 6, grouping: 'file' },
-    ...judged([
-      { ...LRU, ruling: 'fix', opinion: 'one line' },
-      { ...RETRIES, ruling: 'fix', opinion: 'use ??' },
-      { ...REUSE, ruling: 'decline', opinion: '`utils/retry.ts` takes no abort signal' },
-      { ...bug(9), verdict: 'refuted', evidence: 'guarded at `f9.ts:3`' },
-    ]),
-  });
-  assert.equal(out.status, 0);
-  assert.equal(
-    out.user,
-    [
-      '🐛 correctness · 🤔 unconfirmed · ⚖️ arbiter',
-      '',
-      '- **F1** 🐛 `src/cache/lru.ts:42`: `evict()` drops the entry it just inserted\\',
-      '  → capacity=2, set a, b, c → `get(c)` is undefined',
-      '- **F2** 🐛🤔 `src/jobs/sync.ts:63`: `retries || 3` treats 0 as unset\\',
-      '  → `retries: 0` configured → the job still retries 3 times',
-      '',
-      'Kept 2 correctness · 1 settled inline, 6 verifiers (by file) · ⚖️ 1 declined (ask for it)',
-    ].join('\n'),
-  );
-  assert.equal(out.shown, HANDOFF);
-  assert.equal(out.handoff, 'fix');
-  assert.match(out.agent, /^next: apply F1, F2 in ID order$/m);
-  assert.match(out.agent, /^declined by the arbiter: F3; call held when the user asks for them$/m);
-  assert.match(out.agent, /^then: call outcomes over F1, F2$/m);
-  assert.equal(
-    s.call('held').user,
-    [
-      '🧹 quality · ⚖️ arbiter',
-      '',
-      '- **F3** 🧹 reuse `src/api/client.ts:88`, `src/api/admin.ts:12`: reimplements `retry()` from `utils/retry.ts`\\',
-      '  → two backoff policies to keep in sync; this one lacks jitter\\',
-      '  ⚖️ declined: `utils/retry.ts` takes no abort signal',
-    ].join('\n'),
-  );
-  s.call('start', { level: 'medium', mode: 'fix', target: 'uncommitted changes' });
-  const declined = s.call('report', {
-    spec: true,
-    verifiers: { count: 1, grouping: 'file' },
-    ...judged([{ ...REUSE, ruling: 'decline', opinion: 'no' }]),
-  });
-  assert.match(declined.agent, /^next: close with the flow pointer$/m);
+withSandbox('a state file of the old shape is started over, refused by every other call, and met in silence by the Stop hooks', (s) => {
+  s.call('start', { level: 'medium', target: 't' });
+  s.call('report', { ...VERIFIED, ...judged([fix(1)]) });
+  fs.writeFileSync(s.file, JSON.stringify({ ...s.state(), mode: 'loop' }));
+  assert.deepEqual(s.pending(), [`test-session-${s.hash}.fix.pending`]);
+  assert.deepEqual(s.hook('fix'), { status: 0, stdout: '', stderr: '' });
+  const calls: [string, unknown?][] = [
+    ['report', { ...VERIFIED, candidates: [] }],
+    ['outcomes', { outcomes: [{ id: 'F1', outcome: 'fixed' }] }],
+    ['answers', { autonomous: true }],
+    ['close'],
+    ['held'],
+    ['ledger'],
+    ['resume'],
+  ];
+  for (const [command, input] of calls) {
+    const out = s.call(command, input);
+    assert.equal(out.status, 2, command);
+    assert.match(out.agent, /^input error: this session's run is from an older version of the gate: call start$/m, command);
+  }
+  const fresh = s.call('start', { level: 'medium', target: 't' });
+  assert.equal(fresh.status, 0);
+  assert.match(fresh.agent, /^next: run Scope and the gate, then call report$/m);
+  assert.deepEqual([s.state().findings, 'mode' in s.state(), s.pending()], [[], false, []]);
 });
 
+// ── report ─────────────────────────────────────────────────────────────────────────────────────
+
 withSandbox('verdicts and other enumerated values match in any case, as the skill writes them', (s) => {
-  s.call('start', { level: 'Medium', mode: 'report', target: 't' });
+  s.call('start', { level: 'Medium', target: 't' });
   const out = s.call('report', {
-    spec: true,
-    verifiers: { count: 1, grouping: 'file' },
+    ...VERIFIED,
     candidates: [{ ...RETRIES, verdict: 'PLAUSIBLE', category: 'Correctness' }, { ...LRU, verdict: 'REFUTED' }],
   });
   assert.equal(out.status, 0);
   assert.match(out.user, /^- \*\*F1\*\* 🐛🤔 `src\/jobs\/sync\.ts:63`/m);
-  assert.doesNotMatch(out.user, /F2/);
+  assert.doesNotMatch(out.user, /\*\*F2\*\*/);
 });
 
-withSandbox('the legend lists only the emojis the report uses', (s) => {
-  s.call('start', { level: 'medium', mode: 'report', target: 't' });
-  const out = s.call('report', { spec: true, verifiers: { count: 1, grouping: 'file' }, candidates: [LRU] });
-  assert.equal(out.user.split('\n')[0], '🐛 correctness');
-});
-
-withSandbox('the cap holds back findings under IDs held prints unchanged', (s) => {
-  s.call('start', { level: 'medium', mode: 'report', target: 't' });
-  const candidates = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => bug(n));
-  const out = s.call('report', { spec: true, verifiers: { count: 3, grouping: 'file' }, candidates });
-  assert.equal((out.user.match(/^- \*\*F/gm) ?? []).length, 8);
-  assert.match(out.user, /^- \*\*F8\*\* 🐛 `src\/f8\.ts:8`: bug 8\\$/m);
-  assert.match(out.user, /Kept 8 correctness · F9, F10 held back \(ask for them\) · 3 verifiers \(by file\)$/);
-  assert.match(out.agent, /^held back: F9, F10; call held/m);
-  const held = s.call('held');
-  assert.equal(held.status, 0);
-  assert.match(held.user, /^🐛 correctness\n\n- \*\*F9\*\* 🐛 `src\/f9\.ts:9`: bug 9\\\n {2}→ input 9 → wrong output\n- \*\*F10\*\* /);
-  s.call('outcomes', { outcomes: [{ id: 'F9', outcome: 'fixed' }] });
-  assert.match(s.call('held').user, /^- \*\*F9\*\* ~~🐛 `src\/f9\.ts:9`: bug 9~~\n- \*\*F10\*\* 🐛 /m);
-});
-
-withSandbox('an inline pass says so once and marks every finding plausible', (s) => {
-  s.call('start', { level: 'inline', mode: 'report', target: 't' });
-  const out = s.call('report', { spec: false, candidates: [{ ...RETRIES, verdict: 'confirmed' }, { ...SPEC, options: ROUTES }] });
+withSandbox('an inline pass marks every finding unconfirmed', (s) => {
+  s.call('start', { level: 'inline', target: 't' });
+  const out = s.call('report', { ...VERIFIED, ...judged([{ ...RETRIES, verdict: 'confirmed', ruling: 'fix', opinion: 'ok' }]) });
   assert.match(out.user, /^- \*\*F1\*\* 🐛🤔 `src\/jobs/m);
-  assert.match(out.user, /^- \*\*F2\*\* 📜🤔 /m);
-  assert.match(out.user, /^ {4}- A, recommended: key the limit per API key\./m);
-  assert.match(out.user, /Kept 1 correctness, 1 spec · single pass, unverified · no spec available$/);
-  assert.match(out.agent, /^next: nothing to apply/m);
-  const fixed = s.call('outcomes', { outcomes: [{ id: 'F1', outcome: 'fixed' }] });
-  assert.match(fixed.agent, /^next: close with the flow pointer$/m);
 });
 
-withSandbox('a low pass is verified: a candidate needs a verdict, and the footer counts the verifier', (s) => {
-  s.call('start', { level: 'low', mode: 'report', target: 't' });
-  const unjudged = s.call('report', { spec: true, candidates: [{ ...LRU, verdict: undefined }] });
+withSandbox('a low pass is verified: a candidate needs a verdict', (s) => {
+  s.call('start', { level: 'low', target: 't' });
+  const unjudged = s.call('report', { ...VERIFIED, candidates: [{ ...LRU, verdict: undefined }] });
   assert.equal(unjudged.status, 2);
   assert.match(unjudged.agent, /input\.candidates\[0\]\.verdict: missing/);
-  const low = s.call('report', { spec: true, verifiers: { count: 1, grouping: 'file' }, candidates: [LRU] });
-  assert.match(low.user, /Kept 1 correctness · 1 verifier \(by file\)$/);
-});
-
-withSandbox('inline --fix applies the findings the session ruled fix, still unverified', (s) => {
-  s.call('start', { level: 'inline', mode: 'fix', target: 't' });
-  const out = s.call('report', {
-    spec: false,
-    ...judged([fix(1), bug(2, { ruling: 'decline', opinion: 'rare' }), { ...SPEC, ruling: 'fix', opinion: 'ok', options: ROUTES }]),
-  });
-  assert.match(out.user, /^- \*\*F1\*\* 🐛🤔 /m);
-  assert.match(out.user, /Kept 1 correctness, 1 spec · single pass, unverified · no spec available · ⚖️ 1 declined \(ask for it\)$/);
-  assert.equal(out.handoff, 'fix');
-  assert.match(out.agent, /^next: apply F1 in ID order$/m);
-  assert.match(out.agent, /^next: park F3 with the two routes as options/m);
-  assert.match(out.agent, /^then: call outcomes over F1, F3$/m);
 });
 
 for (const level of ['inline', 'low', 'medium']) {
-  withSandbox(`at ${level}, findings the arbiter left unruled in a run applying fixes are named unjudged`, (s) => {
-    s.call('start', { level, mode: 'fix', target: 't' });
-    const out = s.call('report', {
-      spec: true,
-      verifiers: { count: 2, grouping: 'file' },
-      ...judged([{ ...LRU, ruling: 'fix', opinion: 'ok' }, RETRIES]),
-    });
-    assert.match(out.user, / · ⚖️ unjudged: F2$/);
+  withSandbox(`at ${level}, findings the arbiter left unruled are named unjudged`, (s) => {
+    s.call('start', { level, target: 't' });
+    const out = s.call('report', { ...VERIFIED, ...judged([{ ...LRU, ruling: 'fix', opinion: 'ok' }, RETRIES]) });
+    assert.match(out.user, / · ⚖️ unjudged: F2$/m);
   });
 }
 
 withSandbox('a ruling reaches the candidate carrying its index, its opinion as given', (s) => {
-  s.call('start', { level: 'medium', mode: 'fix', target: 't' });
+  s.call('start', { level: 'medium', target: 't' });
   const out = s.call('report', {
-    spec: true,
-    verifiers: { count: 2, grouping: 'file' },
+    ...VERIFIED,
     arbiter: {
       rulings: [
         { index: 2, ruling: 'decline', opinion: '`utils/retry.ts` takes no abort signal' },
@@ -386,14 +315,23 @@ withSandbox('a ruling reaches the candidate carrying its index, its opinion as g
     ],
   });
   assert.equal(out.status, 0);
-  assert.match(out.user, /Kept 1 correctness · 1 settled inline, 2 verifiers \(by file\) · ⚖️ 1 declined \(ask for it\)$/);
+  assert.match(out.user, / · ⚖️ 1 declined · /);
   assert.doesNotMatch(out.user, /unjudged/);
-  assert.match(out.agent, /^next: apply F1 in ID order$/m);
-  assert.match(s.call('held').user, /^ {2}⚖️ declined: `utils\/retry\.ts` takes no abort signal$/m);
+  assert.match(out.agent, /^next: apply F1$/m);
+  assert.equal(
+    s.call('held').user,
+    [
+      '🧹 quality · ⚖️ arbiter',
+      '',
+      '- **F2** 🧹 reuse `src/api/client.ts:88`, `src/api/admin.ts:12`: reimplements `retry()` from `utils/retry.ts`\\',
+      '  → two backoff policies to keep in sync; this one lacks jitter\\',
+      '  ⚖️ declined: `utils/retry.ts` takes no abort signal',
+    ].join('\n'),
+  );
 });
 
 withSandbox('a candidate whose index has no ruling, or that has no index, prints as unjudged and is queued as a fix', (s) => {
-  s.call('start', { level: 'medium', mode: 'loop', target: 't' });
+  s.call('start', { level: 'medium', target: 't' });
   const out = s.call('report', {
     ...VERIFIED,
     arbiter: { rulings: [{ index: 1, ruling: 'fix', opinion: 'ok' }] },
@@ -404,10 +342,9 @@ withSandbox('a candidate whose index has no ruling, or that has no index, prints
 });
 
 withSandbox('an index ruled twice is rejected by name', (s) => {
-  s.call('start', { level: 'medium', mode: 'fix', target: 't' });
+  s.call('start', { level: 'medium', target: 't' });
   const out = s.call('report', {
-    spec: true,
-    verifiers: { count: 1, grouping: 'file' },
+    ...VERIFIED,
     arbiter: {
       rulings: [
         { index: 1, ruling: 'fix', opinion: 'ok' },
@@ -422,10 +359,9 @@ withSandbox('an index ruled twice is rejected by name', (s) => {
 });
 
 withSandbox('a merged entry carries the one index it was ruled under, and a list of them is rejected', (s) => {
-  s.call('start', { level: 'medium', mode: 'fix', target: 't' });
+  s.call('start', { level: 'medium', target: 't' });
   const out = s.call('report', {
-    spec: true,
-    verifiers: { count: 1, grouping: 'file' },
+    ...VERIFIED,
     arbiter: { rulings: [{ index: 1, ruling: 'fix', opinion: 'ok' }] },
     candidates: [{ ...REUSE, index: [1, 2] }],
   });
@@ -433,66 +369,29 @@ withSandbox('a merged entry carries the one index it was ruled under, and a list
   assert.match(out.agent, /^input error: input\.candidates\[0\]\.index: expected an integer$/m);
 });
 
-for (const level of ['inline', 'low']) {
-  withSandbox(`${level} caps the report at 4`, (s) => {
-    s.call('start', { level, mode: 'report', target: 't' });
-    const out = s.call('report', { spec: true, verifiers: { count: 1, grouping: 'file' }, candidates: [1, 2, 3, 4, 5, 6].map((n) => bug(n)) });
-    assert.equal((out.user.match(/^- \*\*F/gm) ?? []).length, 4);
-    assert.match(out.user, / · F5, F6 held back \(ask for them\) · /);
-  });
-}
-
-withSandbox('a low delta round inside a medium loop is judged, so a missing arbiter shows', (s) => {
+withSandbox('a low delta round inside a medium run is judged, so a missing arbiter shows', (s) => {
   loopWithFix(s);
   const out = s.call('report', { ...VERIFIED, level: 'low', delta_over: ['F1'], candidates: [bug(2)] });
   assert.match(out.user, / · ⚖️ unjudged: F2$/m);
 });
 
-withSandbox('a report-only spec finding carries its routes as lettered options, one recommended', (s) => {
-  s.call('start', { level: 'medium', mode: 'report', target: 't' });
-  const out = s.call('report', {
-    spec: true,
-    verifiers: { count: 1, grouping: 'section' },
-    candidates: [{ ...SPEC, options: ROUTES }],
-  });
-  assert.equal(
-    out.user,
-    [
-      '📜 spec',
-      '',
-      '- **F1** 📜 `spec: Rate limiting §2`: the limit is keyed per user, but the spec says per API key\\',
-      '  → a user with 2 keys gets half the quota the spec promises',
-      '  - ❓ Options:',
-      '    - A, recommended: key the limit per API key. The spec is the contract.',
-      '    - B: annotate the spec. Per user may have been deliberate.',
-      '',
-      'Kept 1 spec · 1 verifier (by section)',
-    ].join('\n'),
-  );
-});
-
-withSandbox('under --fix a spec finding is parked for its route rather than asked in the report', (s) => {
-  s.call('start', { level: 'medium', mode: 'fix', target: 't' });
-  const out = s.call('report', {
-    spec: true,
-    verifiers: { count: 1, grouping: 'section' },
-    ...judged([{ ...SPEC, ruling: 'fix', opinion: 'ok', options: ROUTES }]),
-  });
+withSandbox('a spec finding is parked for its route rather than asked in the report', (s) => {
+  s.call('start', { level: 'medium', target: 't' });
+  const out = s.call('report', { ...VERIFIED, ...judged([{ ...SPEC, ruling: 'fix', opinion: 'ok', options: ROUTES }]) });
   assert.doesNotMatch(out.user, /Options/);
   assert.match(out.agent, /^next: park F1 with the two routes as options/m);
   const parked = s.call('outcomes', { outcomes: [{ id: 'F1', outcome: 'parked', kind: 'user' }] });
   assert.equal(parked.status, 0);
-  assert.match(parked.user, /🔍 `limits\.ts:22` keys the bucket on `user\.id`\n {2}- ❓ Options:\n {4}- A, recommended: /);
+  assert.match(
+    parked.user,
+    /🔍 `limits\.ts:22` keys the bucket on `user\.id`\n {2}- ❓ Options:\n {4}- A, recommended: key the limit per API key\. The spec is the contract\.\n {4}- B: annotate the spec\. Per user may have been deliberate\.$/,
+  );
 });
 
 withSandbox('over-limit fields print whole and are flagged below the delimiter', (s) => {
-  s.call('start', { level: 'medium', mode: 'report', target: 't' });
+  s.call('start', { level: 'medium', target: 't' });
   const long = 'x'.repeat(90);
-  const out = s.call('report', {
-    spec: true,
-    verifiers: { count: 1, grouping: 'file' },
-    candidates: [bug(1, { summary: long })],
-  });
+  const out = s.call('report', { ...VERIFIED, candidates: [bug(1, { summary: long })] });
   assert.equal(out.status, 0);
   assert.ok(out.user.includes(long));
   assert.match(out.agent, /^warning: F1 summary runs 90 characters, over the 80 limit$/m);
@@ -501,10 +400,9 @@ withSandbox('over-limit fields print whole and are flagged below the delimiter',
 // ── outcomes ───────────────────────────────────────────────────────────────────────────────────
 
 withSandbox('outcomes reprints the batch: gone rows struck, open rows with their outcome line', (s) => {
-  s.call('start', { level: 'medium', mode: 'fix', target: 't' });
+  s.call('start', { level: 'medium', target: 't' });
   s.call('report', {
-    spec: true,
-    verifiers: { count: 4, grouping: 'file' },
+    ...VERIFIED,
     ...judged([
       { ...LRU, ruling: 'fix', opinion: 'ok' },
       { ...RETRIES, ruling: 'fix', opinion: 'ok' },
@@ -521,24 +419,13 @@ withSandbox('outcomes reprints the batch: gone rows struck, open rows with their
       { id: 'F3', outcome: 'routed', route: 'B', reason: 'spec annotated: per user is deliberate' },
       { id: 'F4', outcome: 'skipped' },
       { id: 5, outcome: 'no_change_needed' },
-      {
-        id: 'F6',
-        outcome: 'parked', kind: 'user',
-        tried: 'moved the guard; the suite then failed `f6.test.ts`',
-        tried_yours: true,
-        options: [
-          { choice: 'retry with the failing test as the target', reasoning: 'It pins the case.', recommended: true },
-          { choice: 'skip', reasoning: 'The path is unreachable in production.' },
-        ],
-      },
+      { id: 'F6', outcome: 'parked', kind: 'user', options: OPTIONS },
     ],
   });
   assert.equal(out.status, 0);
   assert.equal(
     out.user,
     [
-      '🐛 correctness · 📜 spec · 🧹 quality · 🤔 unconfirmed · ⚖️ arbiter · ⏭️ skipped',
-      '',
       '- **F1** ~~🐛 `src/cache/lru.ts:42`: `evict()` drops the entry it just inserted~~',
       '- **F2** 🐛🤔 `src/jobs/sync.ts:63`: `retries || 3` treats 0 as unset\\',
       '  ⏭️ no case goes red: the config never yields 0',
@@ -549,55 +436,17 @@ withSandbox('outcomes reprints the batch: gone rows struck, open rows with their
       '- **F5** ~~🐛 `src/f5.ts:5`: bug 5~~',
       '- **F6** 🐛 `src/f6.ts:6`: bug 6\\',
       '  → input 6 → wrong output\\',
-      '  🔍 `f6.ts:6` reads it\\',
-      '  🧪 tried (your edit): moved the guard; the suite then failed `f6.test.ts`',
+      '  🔍 `f6.ts:6` reads it',
       '  - ❓ Options:',
-      '    - A, recommended: retry with the failing test as the target. It pins the case.',
-      '    - B: skip. The path is unreachable in production.',
+      '    - A, recommended: fix it. The case is real.',
+      '    - B: skip. The path is rare.',
     ].join('\n'),
   );
-  assert.match(out.agent, /^next: wait for the user's answers on F6/m);
 });
 
-withSandbox('outcomes under --fix keeps waiting on a finding an earlier call parked', (s) => {
-  s.call('start', { level: 'medium', mode: 'fix', target: 't' });
-  s.call('report', { ...VERIFIED, ...judged([fix(1), fix(2)]) });
-  s.call('outcomes', { outcomes: [1, 2].map((n) => ({ id: `F${n}`, outcome: 'parked', kind: 'user', options: OPTIONS })) });
-  const out = s.call('outcomes', { outcomes: [{ id: 'F1', outcome: 'fixed' }] });
-  assert.match(out.agent, /^next: wait for the user's answers on F2, /m);
-  assert.doesNotMatch(out.agent, /^next: close/m);
-});
+// ── the loop ───────────────────────────────────────────────────────────────────────────────────
 
-withSandbox('outcomes under --fix names the findings still without one', (s) => {
-  s.call('start', { level: 'medium', mode: 'fix', target: 't' });
-  s.call('report', {
-    spec: true,
-    verifiers: { count: 1, grouping: 'file' },
-    ...judged([1, 2, 3].map((n) => fix(n))),
-  });
-  const partial = s.call('outcomes', { outcomes: [{ id: 'F1', outcome: 'fixed' }] });
-  assert.match(partial.agent, /^no outcome yet: F2, F3$/m);
-  const rest = s.call('outcomes', {
-    outcomes: [
-      { id: 'F2', outcome: 'fixed' },
-      { id: 'F3', outcome: 'fixed' },
-    ],
-  });
-  assert.match(rest.agent, /^next: close with the flow pointer$/m);
-});
-
-withSandbox('a finding fixed later in the session is re-reported under its ID, the state kept', (s) => {
-  const start = s.call('start', { level: 'medium', mode: 'report', target: 't' });
-  s.call('report', { spec: true, verifiers: { count: 1, grouping: 'file' }, candidates: [bug(1), bug(2)] });
-  const out = s.call('outcomes', { outcomes: [{ id: 'F2', outcome: 'fixed' }] });
-  assert.equal(out.user, '🐛 correctness\n\n- **F2** ~~🐛 `src/f2.ts:2`: bug 2~~');
-  const file = /^state: (.+)$/m.exec(start.agent)?.[1] as string;
-  assert.ok(fs.existsSync(file));
-});
-
-// ── --loop ─────────────────────────────────────────────────────────────────────────────────────
-
-const VERIFIED = { spec: true, verifiers: { count: 1, grouping: 'file' }, checks: 'baseline' };
+const VERIFIED = { spec: true, checks: 'baseline', failing: 0 };
 const OPTIONS = [
   { choice: 'fix it', reasoning: 'The case is real.', recommended: true },
   { choice: 'skip', reasoning: 'The path is rare.' },
@@ -625,19 +474,18 @@ function handedDiff(s: ReturnType<typeof sandbox>, out: Output) {
   return { from, to, text: s.git('diff', from, to) };
 }
 
-// A --loop run, at medium unless named, whose first certifying pass queued F1..Fn and applied F1 as fixed.
+// A run, at medium unless named, whose first certifying pass queued F1..Fn and applied F1 as fixed.
 function loopWithFix(s: ReturnType<typeof sandbox>, n = 1, level = 'medium') {
-  s.call('start', { level, mode: 'loop', target: 't' });
+  s.call('start', { level, target: 't' });
   s.call('report', { ...VERIFIED, ...judged(Array.from({ length: n }, (_, i) => fix(i + 1))) });
   s.write('src/a.ts', 'export const a = 2;\n');
   return s.call('outcomes', { outcomes: [{ id: 'F1', outcome: 'fixed' }] });
 }
 
-withSandbox('a --loop report prints the round block: header, trajectory, and rows for the findings it queued', (s) => {
-  s.call('start', { level: 'medium', mode: 'loop', target: 't' });
+withSandbox('a report prints the round block: header, trajectory, and rows for the findings it queued', (s) => {
+  s.call('start', { level: 'medium', target: 't' });
   const out = s.call('report', {
     ...VERIFIED,
-    verifiers: { count: 3, grouping: 'file' },
     ...judged([
       { ...LRU, ruling: 'fix', opinion: 'one line' },
       { ...RETRIES, ruling: 'fix', opinion: 'use ??' },
@@ -649,7 +497,7 @@ withSandbox('a --loop report prints the round block: header, trajectory, and row
   assert.equal(
     out.user,
     [
-      '**R1** 🔎 certifying · medium · 3 found · 3 new · ⚖️ 1 declined · checks at baseline',
+      '**R1** 🔎 certifying · medium · 3 found · 3 new · ⚖️ 1 declined · checks pass',
       '',
       '⚖️ *“early: nothing settled yet”*',
       '',
@@ -664,7 +512,7 @@ withSandbox('a --loop report prints the round block: header, trajectory, and row
 });
 
 withSandbox('the loop queues everything found, sizes each batch by the cap, and continues IDs across rounds', (s) => {
-  s.call('start', { level: 'inline', mode: 'loop', target: 't' });
+  s.call('start', { level: 'inline', target: 't' });
   const first = s.call('report', { spec: true, checks: 'none', candidates: [1, 2, 3, 4, 5, 6].map((n) => bug(n)) });
   assert.equal((first.user.match(/^- \*\*F/gm) ?? []).length, 6);
   assert.match(first.user, /^\*\*R1\*\* 🔎 certifying · inline · 6 found · 6 new · no checks · ⚖️ unjudged: F1–F6$/m);
@@ -679,7 +527,7 @@ withSandbox('the loop queues everything found, sizes each batch by the cap, and 
 });
 
 withSandbox('a routed finding joins the delta round, since its route may have changed the code', (s) => {
-  s.call('start', { level: 'medium', mode: 'loop', target: 't' });
+  s.call('start', { level: 'medium', target: 't' });
   s.call('report', { ...VERIFIED, ...judged([fix(1), { ...SPEC, ruling: 'fix', opinion: 'ok', options: ROUTES }]) });
   const out = s.call('outcomes', {
     outcomes: [
@@ -691,7 +539,7 @@ withSandbox('a routed finding joins the delta round, since its route may have ch
 });
 
 withSandbox('settling a red batch in a later call keeps the delta round over the rest of it', (s) => {
-  s.call('start', { level: 'inline', mode: 'loop', target: 't' });
+  s.call('start', { level: 'inline', target: 't' });
   s.call('report', { spec: true, checks: 'none', candidates: [1, 2, 3, 4, 5].map((n) => bug(n)) });
   s.call('outcomes', { outcomes: [1, 2, 3, 4].map((id) => ({ id, outcome: 'fixed' })) });
   const parked = s.call('outcomes', { outcomes: [{ id: 'F2', outcome: 'parked', kind: 'user', tried: 'backed out', options: OPTIONS }] });
@@ -725,7 +573,7 @@ withSandbox('a run invoked above inline takes an inline delta round and still re
     const delta = s.call('report', { ...VERIFIED, level: 'inline', delta_over: ['F1'], arbiter: {}, candidates: [] });
     assert.equal(delta.status, 0);
     assert.match(delta.user, /^\*\*R2\*\* 🔬 delta over F1 · inline ·/m);
-    assert.match(s.call('close').user, /· R2 ran unverified/);
+    assert.match(s.call('close').user, /^R2 ran unverified\\$/m);
   }
 });
 
@@ -743,7 +591,7 @@ withSandbox('a finding that comes back is queued for one retry, then parked', (s
 });
 
 withSandbox('a re-find of a parked or queued finding is not new', (s) => {
-  s.call('start', { level: 'medium', mode: 'loop', target: 't' });
+  s.call('start', { level: 'medium', target: 't' });
   s.call('report', {
     ...VERIFIED,
     ...judged([fix(1), fix(2), bug(3, { ruling: 'decline', opinion: 'rare' }), fix(4)]),
@@ -769,7 +617,7 @@ withSandbox('a re-find of a parked or queued finding is not new', (s) => {
 });
 
 withSandbox('a declined finding the arbiter now rules fix returns to the queue under its own ID, and closes as fixed', (s) => {
-  s.call('start', { level: 'medium', mode: 'loop', target: 't' });
+  s.call('start', { level: 'medium', target: 't' });
   s.call('report', { ...VERIFIED, ...judged([fix(1), bug(2, { ruling: 'decline', opinion: 'the reference teaches it' })]) });
   s.write('src/a.ts', 'export const a = 2;\n');
   s.call('outcomes', { outcomes: [{ id: 'F1', outcome: 'fixed' }] });
@@ -781,7 +629,7 @@ withSandbox('a declined finding the arbiter now rules fix returns to the queue u
   assert.match(back.user, /· 1 found · 0 new · ⚖️ 0 declined ·/);
   assert.match(back.user, /^- \*\*F2\*\* 🐛 `src\/f2\.ts:2`: bug 2\\$/m);
   assert.match(back.agent, /^next: apply F2$/m);
-  assert.equal(s.call('held').user, 'Nothing was held back or declined.');
+  assert.equal(s.call('held').user, 'Nothing was declined.');
   s.write('src/a.ts', 'export const a = 3;\n');
   s.call('outcomes', { outcomes: [{ id: 'F2', outcome: 'fixed' }] });
   s.call('report', { ...VERIFIED, delta_over: ['F2'], arbiter: {}, candidates: [] });
@@ -792,7 +640,7 @@ withSandbox('a declined finding the arbiter now rules fix returns to the queue u
 });
 
 withSandbox('a declined finding declined again keeps its ID and takes the new reason', (s) => {
-  s.call('start', { level: 'medium', mode: 'loop', target: 't' });
+  s.call('start', { level: 'medium', target: 't' });
   s.call('report', { ...VERIFIED, ...judged([fix(1), bug(2, { ruling: 'decline', opinion: 'rare' })]) });
   s.write('src/a.ts', 'export const a = 2;\n');
   s.call('outcomes', { outcomes: [{ id: 'F1', outcome: 'fixed' }] });
@@ -805,7 +653,7 @@ withSandbox('a declined finding declined again keeps its ID and takes the new re
 });
 
 withSandbox('a confirmed bug declined again in an inline round keeps its closing row and its other sites', (s) => {
-  s.call('start', { level: 'medium', mode: 'loop', target: 't' });
+  s.call('start', { level: 'medium', target: 't' });
   s.call('report', { ...VERIFIED, ...judged([fix(1), bug(2, { also: ['src/g.ts:9'], ruling: 'decline', opinion: 'rare' })]) });
   s.write('src/a.ts', 'export const a = 2;\n');
   s.call('outcomes', { outcomes: [{ id: 'F1', outcome: 'fixed' }] });
@@ -825,7 +673,7 @@ withSandbox('a finding the user declined stays settled when it is found again', 
 
 withSandbox('the closing lists each confirmed bug or spec mismatch the arbiter declined, and counts the rest', (s) => {
   const closing = (candidates: Record<string, unknown>[]) => {
-    s.call('start', { level: 'medium', mode: 'loop', target: 't', fresh: true });
+    s.call('start', { level: 'medium', target: 't', fresh: true });
     s.call('report', { ...VERIFIED, ...judged(candidates) });
     return s.call('close').user;
   };
@@ -833,8 +681,8 @@ withSandbox('the closing lists each confirmed bug or spec mismatch the arbiter d
   assert.equal(
     closing([{ ...LRU, ...no('nothing evicts here') }, { ...RETRIES, ...no('rare') }, { ...REUSE, ...no('no abort signal') }]),
     [
-      '`GREEN: nothing left to fix or re-review, checks at baseline`\\',
-      'Checks at baseline · ⚖️ 3 declined, 1 listed (ask for the rest)\\',
+      '`GREEN: nothing left to fix or re-review, checks pass`\\',
+      '⚖️ 3 declined, 1 listed (ask for the rest)\\',
       '🧾 1 certifying pass, 0 delta rounds · nothing fixed · 1 settled inline',
       '',
       '🐛 correctness · ⚖️ arbiter',
@@ -843,8 +691,8 @@ withSandbox('the closing lists each confirmed bug or spec mismatch the arbiter d
       '  ⚖️ declined: nothing evicts here',
     ].join('\n'),
   );
-  assert.match(closing([{ ...SPEC, ...no('per user is what ships') }]), /· ⚖️ 1 declined, 1 listed\\$/m);
-  assert.match(closing([{ ...REUSE, ...no('no abort signal') }]), /· ⚖️ 1 declined \(ask for it\)\\$/m);
+  assert.match(closing([{ ...SPEC, ...no('per user is what ships') }]), /^⚖️ 1 declined, 1 listed\\$/m);
+  assert.match(closing([{ ...REUSE, ...no('no abort signal') }]), /^⚖️ 1 declined \(ask for it\)\\$/m);
 });
 
 withSandbox('fix_not_taking stops on a certifying pass that brings back a fixed finding', (s) => {
@@ -868,11 +716,11 @@ withSandbox('fix_not_taking stops on a certifying pass that brings back a fixed 
   assert.equal(closed.status, 0);
   assert.match(closed.user, /^`STOP: fix_not_taking — F1`\\$/m);
   assert.match(closed.user, /^⏸️ \*\*Waiting on you\*\* \(answer as F1: A, F3: A\)$/m);
-  assert.match(closed.agent, /^pointer: \/ca-review --loop \(user-invoked\) once the standing findings are settled/m);
+  assert.match(closed.agent, /^pointer: \/ca-review \(user-invoked\) once the standing findings are settled/m);
 });
 
 withSandbox('asked_twice stops when an answered finding is parked again, never on silence', (s) => {
-  s.call('start', { level: 'medium', mode: 'loop', target: 't' });
+  s.call('start', { level: 'medium', target: 't' });
   s.call('report', { ...VERIFIED, ...judged([fix(1), fix(2)]) });
   s.call('outcomes', { outcomes: [{ id: 'F1', outcome: 'parked', kind: 'user', options: OPTIONS }] });
   const unanswered = s.call('outcomes', { outcomes: [{ id: 'F1', outcome: 'parked', kind: 'user', options: OPTIONS }] });
@@ -883,7 +731,7 @@ withSandbox('asked_twice stops when an answered finding is parked again, never o
 });
 
 withSandbox('a stop asks options only for the queued findings that hold none', (s) => {
-  s.call('start', { level: 'medium', mode: 'loop', target: 't' });
+  s.call('start', { level: 'medium', target: 't' });
   s.call('report', { ...VERIFIED, ...judged([fix(1), fix(2), fix(3)]) });
   for (const id of ['F2', 'F1']) {
     s.call('outcomes', { outcomes: [{ id, outcome: 'parked', kind: 'user', options: OPTIONS }] });
@@ -895,7 +743,7 @@ withSandbox('a stop asks options only for the queued findings that hold none', (
 });
 
 withSandbox('an answered finding in a reverted batch trips asked_twice through the item it parks under', (s) => {
-  s.call('start', { level: 'medium', mode: 'loop', target: 't' });
+  s.call('start', { level: 'medium', target: 't' });
   s.call('report', { ...VERIFIED, ...judged([fix(1), fix(2)]) });
   s.call('outcomes', { outcomes: [{ id: 'F2', outcome: 'parked', kind: 'user', options: OPTIONS }] });
   s.call('answers', { answers: [{ id: 'F2', action: 'queue' }] });
@@ -916,7 +764,7 @@ function rounds(s: ReturnType<typeof sandbox>) {
 }
 
 withSandbox('fourth_novel_round counts rounds past the first whose novelty survived the declines, and lapses where its round leaves nothing', (s) => {
-  s.call('start', { level: 'medium', mode: 'loop', target: 't' });
+  s.call('start', { level: 'medium', target: 't' });
   const { certifying, delta } = rounds(s);
   certifying([fix(1)]); // R1, the run's first gate call, never counts
   delta(1, [fix(2)]); // R2 novel
@@ -941,7 +789,7 @@ withSandbox('fourth_novel_round counts rounds past the first whose novelty survi
 
 withSandbox('a lapsed novelty stop stays lapsed for a later answer, and never hides a question asked twice', (s) => {
   const stopping = () => {
-    s.call('start', { level: 'medium', mode: 'loop', target: 't' });
+    s.call('start', { level: 'medium', target: 't' });
     const { certifying, delta } = rounds(s);
     certifying([fix(1), fix(2)]);
     s.call('outcomes', { outcomes: [{ id: 'F2', outcome: 'parked', kind: 'user', options: OPTIONS }] });
@@ -961,7 +809,7 @@ withSandbox('a lapsed novelty stop stays lapsed for a later answer, and never hi
 });
 
 withSandbox('an answer during a stopping certifying pass leaves its batch to land first', (s) => {
-  s.call('start', { level: 'medium', mode: 'loop', target: 't' });
+  s.call('start', { level: 'medium', target: 't' });
   const { certifying, delta } = rounds(s);
   certifying([fix(1), fix(2)]);
   s.call('outcomes', { outcomes: [{ id: 'F2', outcome: 'parked', kind: 'user', options: OPTIONS }] });
@@ -976,7 +824,7 @@ withSandbox('an answer during a stopping certifying pass leaves its batch to lan
 });
 
 withSandbox('a parked item prints in full when found and the loop keeps working', (s) => {
-  s.call('start', { level: 'medium', mode: 'loop', target: 't' });
+  s.call('start', { level: 'medium', target: 't' });
   s.call('report', { ...VERIFIED, ...judged([fix(1), { ...RETRIES, ruling: 'fix', opinion: 'ok' }, fix(3)]) });
   s.write('src/a.ts', 'export const a = 2;\n');
   const out = s.call('outcomes', {
@@ -1005,7 +853,7 @@ withSandbox('a parked item prints in full when found and the loop keeps working'
 });
 
 withSandbox('a reverted batch parks as one item under the finding it answered', (s) => {
-  s.call('start', { level: 'medium', mode: 'loop', target: 't' });
+  s.call('start', { level: 'medium', target: 't' });
   s.call('report', { ...VERIFIED, ...judged([fix(1), fix(2), fix(3)]) });
   const out = s.call('outcomes', {
     outcomes: [{ id: 'F1', outcome: 'parked', kind: 'user', with: ['F2', 'F3'], tried: 'reverted the batch; `f1.test.ts` stays red', options: OPTIONS }],
@@ -1018,7 +866,7 @@ withSandbox('a reverted batch parks as one item under the finding it answered', 
 });
 
 withSandbox('a reverted batch lists only the rest of it, and its holder settled another way re-queues the rest', (s) => {
-  s.call('start', { level: 'medium', mode: 'loop', target: 't' });
+  s.call('start', { level: 'medium', target: 't' });
   s.call('report', { ...VERIFIED, ...judged([fix(1), fix(2)]) });
   const self = s.call('outcomes', {
     outcomes: [{ id: 'F1', outcome: 'parked', kind: 'user', with: ['F1', 'F2'], tried: 'reverted the batch', options: OPTIONS }],
@@ -1043,11 +891,11 @@ withSandbox('a reverted batch lists only the rest of it, and its holder settled 
 });
 
 withSandbox('a red certifying pass is never clean: the red is settled before the run closes', (s) => {
-  s.call('start', { level: 'medium', mode: 'loop', target: 't' });
+  s.call('start', { level: 'medium', target: 't' });
   s.call('report', { ...VERIFIED, ...judged([fix(1)]) });
   s.call('outcomes', { outcomes: [{ id: 'F1', outcome: 'parked', kind: 'user', tried: '`suite` stays red', options: OPTIONS }] });
   const red = s.call('report', { ...VERIFIED, checks: 'red', arbiter: {}, candidates: [] });
-  assert.match(red.agent, /^next: settle the red checks as LOOP\.md says\nthen: call outcomes over any edit repaired or backed out in settling it; where none was, rerun the checks and call report with delta_over \[\] and no candidates$/m);
+  assert.match(red.agent, /^next: settle the red checks as SKILL\.md says\nthen: call outcomes over any edit repaired or backed out in settling it; where none was, rerun the checks and call report with delta_over \[\] and no candidates$/m);
   assert.match(s.call('close').agent, /^input error: no ending reached: the checks are red$/m);
   const skipped = s.call('answers', { answers: [{ id: 'F1', action: 'skip', reason: 'you: a known flaky test' }] });
   assert.match(skipped.agent, /^next: settle the red checks/m);
@@ -1056,11 +904,11 @@ withSandbox('a red certifying pass is never clean: the red is settled before the
   assert.match(rerun.agent, /^next: call close$/m);
   assert.match(s.call('close').user, /^`GREEN: /);
   const queued = s.call('report', { ...VERIFIED, checks: 'red', ...judged([fix(2)]) });
-  assert.match(queued.agent, /^next: settle the red checks as LOOP\.md says\nnext: apply F2$/m);
+  assert.match(queued.agent, /^next: settle the red checks as SKILL\.md says\nnext: apply F2$/m);
 });
 
 withSandbox('answers re-queue or skip mid-run, and reject a finding that is not waiting', (s) => {
-  s.call('start', { level: 'medium', mode: 'loop', target: 't' });
+  s.call('start', { level: 'medium', target: 't' });
   s.call('report', { ...VERIFIED, ...judged([fix(1), fix(2), fix(3)]) });
   s.call('outcomes', {
     outcomes: [
@@ -1084,7 +932,7 @@ withSandbox('answers re-queue or skip mid-run, and reject a finding that is not 
 });
 
 withSandbox('close reaches WAITING with parked items open, and answering resumes the run to GREEN', (s) => {
-  s.call('start', { level: 'medium', mode: 'loop', target: 't' });
+  s.call('start', { level: 'medium', target: 't' });
   s.call('report', {
     ...VERIFIED,
     ...judged([
@@ -1102,15 +950,15 @@ withSandbox('close reaches WAITING with parked items open, and answering resumes
   const early = s.call('close', {});
   assert.equal(early.status, 2);
   assert.match(early.agent, /^input error: no ending reached: F1 fixed but not yet re-reviewed$/m);
-  const delta = s.call('report', { spec: true, level: 'low', checks: 'baseline', delta_over: ['F1'], candidates: [] });
+  const delta = s.call('report', { spec: true, level: 'low', checks: 'baseline', failing: 0, delta_over: ['F1'], candidates: [] });
   assert.match(delta.agent, /^next: call close$/m);
   const waiting = s.call('close');
   assert.equal(waiting.status, 0);
   assert.equal(
     waiting.user,
     [
-      '`WAITING: nothing left to fix or re-review, checks at baseline; 1 parked — F2`\\',
-      'Checks at baseline · ⚖️ 1 declined (ask for it)\\',
+      '`WAITING: nothing left to fix or re-review, checks pass; 1 parked — F2`\\',
+      '⚖️ 1 declined (ask for it)\\',
       '🧾 1 certifying pass, 1 delta round · fixed 1 correctness · 1 settled inline',
       '',
       '🐛 correctness · 🤔 unconfirmed · ⚖️ arbiter',
@@ -1133,31 +981,15 @@ withSandbox('close reaches WAITING with parked items open, and answering resumes
   const resumed = s.call('answers', { answers: [{ id: 'F2', action: 'skip', reason: 'you: 0 is never configured' }] });
   assert.match(resumed.agent, /^next: call close$/m);
   const green = s.call('close');
-  assert.match(green.user, /^`GREEN: nothing left to fix or re-review, checks at baseline`\\$/m);
+  assert.match(green.user, /^`GREEN: nothing left to fix or re-review, checks pass`\\$/m);
   assert.match(green.user, /^- \*\*F2\*\* 🐛🤔 `src\/jobs\/sync\.ts:63`: `retries \|\| 3` treats 0 as unset\\\n {2}⏭️ you: 0 is never configured$/m);
   assert.doesNotMatch(green.user, /Waiting on you|~~/);
   assert.match(green.agent, /^pointer: \/ca-commit \(user-invoked\), since every fix was re-reviewed$/m);
 });
 
 withSandbox('every save records the phase the run is in, for the loop panel to mirror', (s) => {
-  const phase = () => JSON.parse(fs.readFileSync(path.join(s.dir, `test-session-${s.hash}.json`), 'utf8')).phase;
-  s.call('start', { level: 'medium', mode: 'report', target: 't' });
-  assert.equal(phase(), 'reviewing');
-  s.call('report', { spec: true, verifiers: { count: 1, grouping: 'file' }, candidates: [bug(1)] });
-  assert.equal(phase(), 'done');
-
-  s.call('start', { level: 'medium', mode: 'fix', target: 't' });
-  s.call('report', { ...VERIFIED, ...judged([fix(1), fix(2)]) });
-  assert.equal(phase(), 'fixing');
-  s.call('outcomes', {
-    outcomes: [
-      { id: 'F1', outcome: 'fixed' },
-      { id: 'F2', outcome: 'parked', kind: 'user', options: OPTIONS },
-    ],
-  });
-  assert.equal(phase(), 'waiting');
-
-  s.call('start', { level: 'medium', mode: 'loop', target: 't' });
+  const phase = () => s.state().phase;
+  s.call('start', { level: 'medium', target: 't' });
   assert.equal(phase(), 'reviewing');
   s.call('report', { ...VERIFIED, ...judged([fix(1), fix(2)]) });
   assert.equal(phase(), 'fixing');
@@ -1169,7 +1001,7 @@ withSandbox('every save records the phase the run is in, for the loop panel to m
   });
   // F1's fix awaits its delta round.
   assert.equal(phase(), 'reviewing');
-  s.call('report', { spec: true, level: 'low', checks: 'baseline', delta_over: ['F1'], candidates: [] });
+  s.call('report', { spec: true, level: 'low', checks: 'baseline', failing: 0, delta_over: ['F1'], candidates: [] });
   assert.equal(phase(), 'waiting');
   s.call('close');
   assert.equal(phase(), 'waiting');
@@ -1178,9 +1010,9 @@ withSandbox('every save records the phase the run is in, for the loop panel to m
   assert.equal(phase(), 'green');
 });
 
-withSandbox('under --fsd a question of worth the arbiter rules keeps the run off waiting', (s) => {
-  const phase = () => JSON.parse(fs.readFileSync(path.join(s.dir, `test-session-${s.hash}.json`), 'utf8')).phase;
-  s.call('start', { level: 'medium', mode: 'loop', target: 't', autonomous: true });
+withSandbox('under --auto a question of worth the arbiter rules keeps the run off waiting', (s) => {
+  const phase = () => s.state().phase;
+  s.call('start', { level: 'medium', target: 't', autonomous: true });
   s.call('report', { ...VERIFIED, ...judged([fix(1)]) });
   s.call('outcomes', { outcomes: [{ id: 'F1', outcome: 'parked', kind: 'worth', options: OPTIONS }] });
   assert.equal(phase(), 'reviewing');
@@ -1190,7 +1022,7 @@ withSandbox('under --fsd a question of worth the arbiter rules keeps the run off
 });
 
 withSandbox('a run that closes on its stop records the phase stopped', (s) => {
-  const phase = () => JSON.parse(fs.readFileSync(path.join(s.dir, `test-session-${s.hash}.json`), 'utf8')).phase;
+  const phase = () => s.state().phase;
   loopWithFix(s, 2);
   s.call('outcomes', { outcomes: [{ id: 'F2', outcome: 'fixed' }] });
   s.call('report', { ...VERIFIED, delta_over: ['F1', 'F2'], arbiter: {}, candidates: [] });
@@ -1202,10 +1034,10 @@ withSandbox('a run that closes on its stop records the phase stopped', (s) => {
 });
 
 withSandbox('a decline the user overruled rows at the close and leaves held', (s) => {
-  s.call('start', { level: 'medium', mode: 'loop', target: 't' });
+  s.call('start', { level: 'medium', target: 't' });
   s.call('report', { ...VERIFIED, ...judged([bug(1, { ruling: 'decline', opinion: 'rare' })]) });
   s.call('outcomes', { outcomes: [{ id: 'F1', outcome: 'routed', route: 'A', reason: 'fixed at your request' }] });
-  assert.equal(s.call('held').user, 'Nothing was held back or declined.');
+  assert.equal(s.call('held').user, 'Nothing was declined.');
   s.call('report', { ...VERIFIED, delta_over: ['F1'], arbiter: {}, candidates: [] });
   s.call('report', { ...VERIFIED, arbiter: {}, candidates: [] });
   const green = s.call('close');
@@ -1215,7 +1047,7 @@ withSandbox('a decline the user overruled rows at the close and leaves held', (s
 });
 
 withSandbox('answering after WAITING keeps the stop counts; after a STOP they start fresh', (s) => {
-  s.call('start', { level: 'medium', mode: 'loop', target: 't' });
+  s.call('start', { level: 'medium', target: 't' });
   s.call('report', { ...VERIFIED, ...judged([fix(1), fix(2)]) });
   s.call('outcomes', { outcomes: [{ id: 'F2', outcome: 'parked', kind: 'user', options: OPTIONS }] });
   let last = 1;
@@ -1242,7 +1074,7 @@ withSandbox('answering after WAITING keeps the stop counts; after a STOP they st
   assert.doesNotMatch(novel().agent, /stops/);
 });
 
-withSandbox('a --loop start over a stopped run continues it; over a green one it starts afresh', (s) => {
+withSandbox('a new start over a stopped run continues it; over a green one it starts afresh', (s) => {
   loopWithFix(s, 2);
   s.call('report', { ...VERIFIED, arbiter: {}, candidates: [{ ...bug(1), same_as: 'F1' }] });
   s.call('close', {
@@ -1251,7 +1083,7 @@ withSandbox('a --loop start over a stopped run continues it; over a green one it
       { id: 'F2', options: OPTIONS },
     ],
   });
-  const continued = s.call('start', { level: 'high', mode: 'loop', target: 't' });
+  const continued = s.call('start', { level: 'high', target: 't' });
   assert.match(continued.agent, /^continuing the stopped run from R3, its stop counts fresh$/m);
   assert.match(continued.agent, /^still parked: F1, F2$/m);
   assert.match(s.call('close').agent, /^input error: no ending reached: a certifying pass is due$/m);
@@ -1263,15 +1095,15 @@ withSandbox('a --loop start over a stopped run continues it; over a green one it
   s.call('report', { ...VERIFIED, delta_over: ['F3'], arbiter: {}, candidates: [] });
   s.call('answers', { answers: [{ id: 'F1', action: 'skip', reason: 'r' }, { id: 'F2', action: 'skip', reason: 'r' }] });
   assert.match(s.call('close').user, /^`GREEN: /);
-  s.call('start', { level: 'medium', mode: 'loop', target: 't' });
+  s.call('start', { level: 'medium', target: 't' });
   const fresh = s.call('report', { ...VERIFIED, ...judged([fix(9)]) });
   assert.match(fresh.user, /^\*\*R1\*\* .*\n\n- \*\*F1\*\* /);
 });
 
-withSandbox('a --loop start over a run still at work or waiting picks it up where it stands; fresh: true starts over', (s) => {
-  s.call('start', { level: 'medium', mode: 'loop', target: 't' });
+withSandbox('a new start over a run still at work or waiting picks it up where it stands; fresh: true starts over', (s) => {
+  s.call('start', { level: 'medium', target: 't' });
   s.call('report', { ...VERIFIED, ...judged([fix(1), fix(2)]) });
-  const fixing = s.call('start', { level: 'medium', mode: 'loop', target: 't' });
+  const fixing = s.call('start', { level: 'medium', target: 't' });
   assert.match(fixing.agent, /^continuing this session's unfinished run \(fixing, 1 round reported, at medium over t\)/m);
   assert.match(fixing.agent, /^next: apply F1, F2$/m);
   s.write('src/a.ts', 'export const a = 2;\n');
@@ -1283,50 +1115,50 @@ withSandbox('a --loop start over a run still at work or waiting picks it up wher
   });
   s.call('report', { ...VERIFIED, delta_over: ['F1'], arbiter: {}, candidates: [] });
   assert.match(s.call('close').user, /^`WAITING: /);
-  const waiting = s.call('start', { level: 'medium', mode: 'loop', target: 't' });
+  const waiting = s.call('start', { level: 'medium', target: 't' });
   assert.match(waiting.agent, /^continuing this session's unfinished run \(waiting, 2 rounds reported, at medium over t\)/m);
   assert.match(waiting.agent, /^still parked: F2$/m);
   assert.match(waiting.agent, /^next: hand answers the user's replies to F2/m);
   assert.match(s.call('answers', { answers: [{ id: 'F2', action: 'queue' }] }).agent, /^next: apply F2$/m);
-  s.call('start', { level: 'medium', mode: 'loop', target: 't', fresh: true });
+  s.call('start', { level: 'medium', target: 't', fresh: true });
   const fresh = s.call('report', { ...VERIFIED, ...judged([fix(9)]) });
   assert.match(fresh.user, /^\*\*R1\*\* .*\n\n- \*\*F1\*\* /);
 });
 
 withSandbox('a pickup hands a waiting run its close where a stop tripped, and names the level and target it keeps', (s) => {
-  s.call('start', { level: 'low', mode: 'loop', target: 't-old' });
+  s.call('start', { level: 'low', target: 't-old' });
   s.call('report', { ...VERIFIED, ...judged([fix(1)]) });
-  const other = s.call('start', { level: 'high', mode: 'loop', target: 't-new' });
+  const other = s.call('start', { level: 'high', target: 't-new' });
   assert.match(other.agent, /^continuing this session's unfinished run \(fixing, 1 round reported, at low over t-old\)/m);
   s.call('outcomes', { outcomes: [{ id: 'F1', outcome: 'parked', kind: 'user', options: OPTIONS }] });
   s.call('answers', { answers: [{ id: 'F1', action: 'queue' }] });
   s.call('outcomes', { outcomes: [{ id: 'F1', outcome: 'parked', kind: 'user', tried: 'the fix broke `f1.test.ts`' }] });
-  const tripped = s.call('start', { level: 'low', mode: 'loop', target: 't-old' });
+  const tripped = s.call('start', { level: 'low', target: 't-old' });
   assert.match(tripped.agent, /the run stops on asked_twice — F1$/m);
   assert.doesNotMatch(tripped.agent, /hand answers/);
 });
 
-withSandbox('a --fsd pickup switches the run hands off first: a question of worth goes to the arbiter, a novelty stop lifts', (s) => {
-  s.call('start', { level: 'medium', mode: 'loop', target: 't' });
+withSandbox('a --auto pickup switches the run hands off first: a question of worth goes to the arbiter, a novelty stop lifts', (s) => {
+  s.call('start', { level: 'medium', target: 't' });
   s.call('report', { ...VERIFIED, ...judged([fix(1)]) });
   s.call('outcomes', { outcomes: [{ id: 'F1', outcome: 'parked', kind: 'worth', options: OPTIONS }] });
-  const worth = s.call('start', { level: 'medium', mode: 'loop', target: 't', autonomous: true });
+  const worth = s.call('start', { level: 'medium', target: 't', autonomous: true });
   assert.match(worth.agent, /^next: put F1 to the arbiter/m);
 
-  s.call('start', { level: 'medium', mode: 'loop', target: 't', fresh: true });
+  s.call('start', { level: 'medium', target: 't', fresh: true });
   const { certifying, delta } = rounds(s);
   certifying([fix(1)]);
   delta(1, [fix(2)]);
   delta(2, [fix(3)]);
   delta(3, [fix(4)]);
   assert.match(delta(4, [fix(5)]).agent, /the run stops on fourth_novel_round — R2–R5$/m);
-  const lifted = s.call('start', { level: 'medium', mode: 'loop', target: 't', autonomous: true });
+  const lifted = s.call('start', { level: 'medium', target: 't', autonomous: true });
   assert.match(lifted.agent, /^next: apply F5$/m);
   assert.doesNotMatch(lifted.agent, /stops on/);
 });
 
 withSandbox('ledger prints the finder-brief block for the agent only', (s) => {
-  s.call('start', { level: 'medium', mode: 'loop', target: 't' });
+  s.call('start', { level: 'medium', target: 't' });
   assert.equal(s.call('ledger').agent, 'ledger: empty, nothing skipped or refuted yet');
   assert.equal(s.call('ledger', { same_as: true }).agent, 'ledger: the run holds no other findings yet');
   s.call('report', {
@@ -1378,7 +1210,7 @@ withSandbox("an arbiter's own finding renders under the class of the fix it answ
   assert.equal(
     out.user,
     [
-      '**R2** 🔬 delta over F1 · medium · 1 found · 1 new · ⚖️ 0 declined · checks at baseline',
+      '**R2** 🔬 delta over F1 · medium · 1 found · 1 new · ⚖️ 0 declined · checks pass',
       '',
       '⚖️ *“polishing settled lines”*',
       '',
@@ -1407,16 +1239,82 @@ withSandbox("an arbiter's own finding renders under the class of the fix it answ
   assert.match(wrong.agent, /against: F1 has no applied fix to answer/);
 });
 
-withSandbox('--loop inputs are checked: checks status, answers and close outside a loop', (s) => {
-  s.call('start', { level: 'medium', mode: 'loop', target: 't' });
-  const noChecks = s.call('report', { spec: true, verifiers: { count: 1, grouping: 'file' }, candidates: [] });
+withSandbox('the round header and the verdict line say how the checks stand, in the same words', (s) => {
+  const said = (checks: Record<string, unknown>) => {
+    s.call('start', { level: 'medium', target: 't', fresh: true });
+    const round = s.call('report', { spec: true, ...checks, candidates: [] });
+    assert.equal(round.status, 0, round.agent);
+    return [round.user.split(' · ').at(-1), s.call('close').user.split('\n')[0]];
+  };
+  const verdict = (words: string) => `\`GREEN: nothing left to fix or re-review, ${words}\`\\`;
+  const same = (words: string) => [words, verdict(words)];
+  const baseline = (failing: number, accepted?: number) => said({ checks: 'baseline', failing, accepted });
+  assert.deepEqual(baseline(0), same('checks pass'));
+  assert.deepEqual(baseline(3), same('3 checks failing as before the run'));
+  assert.deepEqual(baseline(1), same('1 check failing as before the run'));
+  assert.deepEqual(baseline(3, 1), same('3 checks failing as before the run, 1 more accepted'));
+  assert.deepEqual(baseline(0, 1), same('1 check failing, accepted'));
+  assert.deepEqual(baseline(0, 2), same('2 checks failing, accepted'));
+  assert.deepEqual(said({ checks: 'none' }), ['no checks', verdict('the project has no checks')]);
+});
+
+withSandbox('the ending gives the last count of failing checks reported', (s) => {
+  s.call('start', { level: 'medium', target: 't' });
+  s.call('report', { ...VERIFIED, failing: 3, ...judged([fix(1), fix(2)]) });
+  s.call('outcomes', { outcomes: [{ id: 'F1', outcome: 'fixed' }, { id: 'F2', outcome: 'parked', kind: 'user', options: OPTIONS }] });
+  s.call('report', { ...VERIFIED, failing: 1, delta_over: ['F1'], candidates: [] });
+  assert.match(s.call('close').user, /^`WAITING: nothing left to fix or re-review, 1 check failing as before the run; 1 parked — F2`\\$/m);
+});
+
+withSandbox('close takes the checks as they stand, so no ending passes over a red parked, or accepted by the user', (s) => {
+  s.call('start', { level: 'medium', target: 't' });
+  s.call('report', { ...VERIFIED, ...judged([fix(1)]) });
+  const settled = s.call('outcomes', { outcomes: [{ id: 'F1', outcome: 'skipped', reason: 'a case passes' }] });
+  assert.match(settled.agent, /^next: call close$/m);
+  const bare = s.call('close', { checks: 'red', failing: 0 });
+  assert.equal(bare.status, 2);
+  assert.match(bare.agent, /^input error: input\.checks: red, with nothing parked: settle it or park it for the user$/m);
+  s.call('outcomes', { outcomes: [{ id: 'F1', outcome: 'parked', kind: 'user', tried: 'the red survives the revert', options: OPTIONS }] });
+  assert.match(s.call('close', { checks: 'red', failing: 0 }).user, /^`WAITING: nothing left to fix or re-review, checks red; 1 parked — F1`\\$/m);
+  s.call('answers', { answers: [{ id: 'F1', action: 'skip', reason: 'you: ship it' }] });
+  assert.match(s.call('close', { accepted: 1 }).agent, /^input error: input\.checks: missing$/m);
+  const accepted = s.call('close', { checks: 'baseline', failing: 0, accepted: 1 });
+  assert.match(accepted.user, /^`GREEN: nothing left to fix or re-review, 1 check failing, accepted`\\$/m);
+});
+
+withSandbox('a stop states the checks under its verdict, in the words of the round header', (s) => {
+  const stopped = (checks: Record<string, unknown>) => {
+    s.call('start', { level: 'medium', target: 't', fresh: true });
+    s.call('report', { ...VERIFIED, ...checks, ...judged([fix(1)]) });
+    for (const action of ['queue', '']) {
+      s.call('outcomes', { outcomes: [{ id: 'F1', outcome: 'parked', kind: 'user', options: OPTIONS }] });
+      if (action) s.call('answers', { answers: [{ id: 'F1', action }] });
+    }
+    const [verdict, below] = s.call('close', {}).user.split('\n');
+    assert.match(verdict, /^`STOP: asked_twice — F1`/);
+    return below;
+  };
+  assert.equal(stopped({}), 'Checks pass\\');
+  assert.equal(stopped({ failing: 2 }), '2 checks failing as before the run\\');
+  assert.equal(stopped({ checks: 'red' }), 'Checks red\\');
+  assert.equal(stopped({ checks: 'none', failing: undefined }), 'No checks\\');
+});
+
+withSandbox('a report without the state of the checks is rejected', (s) => {
+  s.call('start', { level: 'medium', target: 't' });
+  const noChecks = s.call('report', { spec: true, candidates: [] });
   assert.equal(noChecks.status, 2);
   assert.match(noChecks.agent, /input\.checks: missing/);
-  s.call('start', { level: 'medium', mode: 'fix', target: 't' });
+  for (const [counts, message] of [
+    [{ failing: undefined }, /input\.failing: missing/],
+    [{ failing: -1 }, /input\.failing: expected a whole number/],
+    [{ accepted: 'one' }, /input\.accepted: expected a whole number/],
+  ] as const) {
+    const out = s.call('report', { ...VERIFIED, ...counts, candidates: [] });
+    assert.equal(out.status, 2);
+    assert.match(out.agent, message);
+  }
   assert.equal(s.call('answers', { answers: [] }).status, 2);
-  assert.match(s.call('close').agent, /close ends a --loop run/);
-  const tagged = s.call('report', { ...VERIFIED, candidates: [{ ...bug(1), same_as: 'F1' }] });
-  assert.match(tagged.agent, /same_as: only a --loop run tags re-finds/);
 });
 
 withSandbox('the arbiter answers a routed fix like an applied one', (s) => {
@@ -1434,7 +1332,7 @@ withSandbox('the arbiter answers a routed fix like an applied one', (s) => {
 });
 
 withSandbox('answers names the overrule route for a finding the arbiter declined', (s) => {
-  s.call('start', { level: 'medium', mode: 'loop', target: 't' });
+  s.call('start', { level: 'medium', target: 't' });
   s.call('report', { ...VERIFIED, ...judged([bug(1, { ruling: 'decline', opinion: 'not worth it' })]) });
   const out = s.call('answers', { answers: [{ id: 'F1', action: 'queue' }] });
   assert.equal(out.status, 2);
@@ -1446,13 +1344,13 @@ withSandbox('answers names the overrule route for a finding the arbiter declined
 
 withSandbox("at every level, a delta round that kept a finding is reported with the arbiter's reply", (s) => {
   assert.match(loopWithFix(s).agent, /; call report with delta_over \["F1"\] \(F1 `src\/f1\.ts:1`\) and that level and, where it kept a finding, the arbiter's reply$/m);
-  s.call('start', { level: 'inline', mode: 'loop', target: 't', fresh: true });
-  s.call('report', { spec: false, checks: 'baseline', candidates: [bug(1)] });
+  s.call('start', { level: 'inline', target: 't', fresh: true });
+  s.call('report', { spec: false, checks: 'baseline', failing: 0, candidates: [bug(1)] });
   s.write('src/a.ts', 'export const a = 3;\n');
   assert.match(s.call('outcomes', { outcomes: [{ id: 'F1', outcome: 'fixed' }] }).agent, /; call report with delta_over \["F1"\] \(F1 `src\/f1\.ts:1`\) and that level and, where it kept a finding, the arbiter's reply$/m);
-  const closing = s.call('report', { spec: false, checks: 'baseline', delta_over: ['F1'], candidates: [] });
+  const closing = s.call('report', { spec: false, checks: 'baseline', failing: 0, delta_over: ['F1'], candidates: [] });
   assert.match(closing.agent, /^next: call close$/m);
-  assert.match(s.call('close').user, /^Checks at baseline · every pass ran unverified · ⚖️ R1 ran unjudged\\$/m);
+  assert.match(s.call('close').user, /^Every pass ran unverified · ⚖️ R1 ran unjudged\\$/m);
 });
 
 withSandbox('a certifying re-find the arbiter declines leaves the fix standing and is recorded as declined', (s) => {
@@ -1482,40 +1380,37 @@ withSandbox('the arbiter may shrink a routed fix but never back out the route th
   assert.match(back.agent, /^input error: input\.arbiter\.findings\[0\]\.action: F2 took the route the user picked, so it can be shrunk, never backed out$/m);
 });
 
-// ── --fsd ───────────────────────────────────────────────────────────────────────────────
+// ── --auto ───────────────────────────────────────────────────────────────────────────────
 
 const ANNOTATE = [{ ...ROUTES[0], recommended: false }, { ...ROUTES[1], recommended: true }];
 
-withSandbox('--fsd is a --loop argument: start records it, a relaunch keeps it, a fresh run drops it, and the stop pointer names it', (s) => {
-  const wrong = s.call('start', { level: 'medium', mode: 'fix', target: 't', autonomous: true });
-  assert.equal(wrong.status, 2);
-  assert.match(wrong.agent, /^input error: input\.autonomous: a --loop argument, so --fsd implies --loop$/m);
-  const typed = s.call('start', { level: 'medium', mode: 'loop', target: 't', autonomous: 'yes' });
+withSandbox('start records a hands-off run, a relaunch keeps it, a fresh run drops it, and the stop pointer names --auto', (s) => {
+  const typed = s.call('start', { level: 'medium', target: 't', autonomous: 'yes' });
   assert.match(typed.agent, /^input error: input\.autonomous: expected true, or leave it out$/m);
-  s.call('start', { level: 'medium', mode: 'loop', target: 't', autonomous: true });
+  s.call('start', { level: 'medium', target: 't', autonomous: true });
   s.call('report', { ...VERIFIED, ...judged([fix(1), fix(2)]) });
   s.call('outcomes', { outcomes: [{ id: 'F1', outcome: 'parked', kind: 'user', options: OPTIONS }] });
   s.call('answers', { answers: [{ id: 'F1', action: 'queue' }] });
   const again = s.call('outcomes', { outcomes: [{ id: 'F1', outcome: 'parked', kind: 'user', tried: 'the fix broke `f1.test.ts`' }] });
   assert.match(again.agent, /the run stops on asked_twice — F1$/m);
   // A stop tripped and not yet closed keeps the run at work: a start hands back the close, the stop standing.
-  assert.match(s.call('start', { level: 'medium', mode: 'loop', target: 't' }).agent, /the run stops on asked_twice — F1$/m);
+  assert.match(s.call('start', { level: 'medium', target: 't' }).agent, /the run stops on asked_twice — F1$/m);
   const closed = s.call('close', { standing: [{ id: 'F2', options: OPTIONS }] });
-  assert.match(closed.agent, /^pointer: \/ca-review --fsd \(user-invoked\) once the standing findings are settled/m);
-  const continued = s.call('start', { level: 'medium', mode: 'loop', target: 't' });
-  assert.match(continued.agent, /^continuing the stopped run from R2, its stop counts fresh, --fsd standing$/m);
+  assert.match(closed.agent, /^pointer: \/ca-review --auto \(user-invoked\) once the standing findings are settled/m);
+  const continued = s.call('start', { level: 'medium', target: 't' });
+  assert.match(continued.agent, /^continuing the stopped run from R2, its stop counts fresh, --auto standing$/m);
   // The stop parked F2 as the user's: it waits on them rather than holding the close for the arbiter.
   s.call('report', { ...VERIFIED, arbiter: {}, candidates: [] });
-  assert.match(s.call('close').user, /^`WAITING: nothing left to fix or re-review, checks at baseline; 2 parked — F1, F2`\\$/m);
-  s.call('start', { level: 'medium', mode: 'loop', target: 't', fresh: true });
+  assert.match(s.call('close').user, /^`WAITING: nothing left to fix or re-review, checks pass; 2 parked — F1, F2`\\$/m);
+  s.call('start', { level: 'medium', target: 't', fresh: true });
   s.call('report', { ...VERIFIED, ...judged([fix(1)]) });
   const fresh = s.call('outcomes', { outcomes: [{ id: 'F1', outcome: 'parked', kind: 'worth', options: OPTIONS }] });
   assert.match(fresh.user, /❓ Options:/);
   assert.match(fresh.agent, /^parked: F1; keep working/m);
 });
 
-withSandbox('answers switches --fsd on mid-run, with no answer, lifting a pending novelty stop and never a churn stop', (s) => {
-  s.call('start', { level: 'medium', mode: 'loop', target: 't' });
+withSandbox('answers switches --auto on mid-run, with no answer, lifting a pending novelty stop and never a churn stop', (s) => {
+  s.call('start', { level: 'medium', target: 't' });
   assert.equal(s.call('answers', { answers: [] }).status, 2);
   const { certifying, delta } = rounds(s);
   certifying([fix(1)]);
@@ -1536,8 +1431,8 @@ withSandbox('answers switches --fsd on mid-run, with no answer, lifting a pendin
   assert.match(s.call('answers', { autonomous: true }).agent, /the run stops on fix_not_taking — F1$/m);
 });
 
-withSandbox("under --fsd a question of worth is rowed as the arbiter's call and holds the close until answers records its choice; the switch re-renders the next block", (s) => {
-  s.call('start', { level: 'medium', mode: 'loop', target: 't' });
+withSandbox("under --auto a question of worth is rowed as the arbiter's call and holds the close until answers records its choice; the switch re-renders the next block", (s) => {
+  s.call('start', { level: 'medium', target: 't' });
   s.call('report', { ...VERIFIED, ...judged([fix(1), fix(2), fix(3)]) });
   const before = s.call('outcomes', {
     outcomes: [
@@ -1572,13 +1467,13 @@ withSandbox("under --fsd a question of worth is rowed as the arbiter's call and 
   const ruled = s.call('answers', { answers: [{ id: 'F1', action: 'skip', reason: '⚖️ the path is rare' }] });
   assert.match(ruled.agent, /^next: call close$/m);
   const waiting = s.call('close');
-  assert.match(waiting.user, /^`WAITING: nothing left to fix or re-review, checks at baseline; 1 parked — F2`\\$/m);
+  assert.match(waiting.user, /^`WAITING: nothing left to fix or re-review, checks pass; 1 parked — F2`\\$/m);
   assert.match(waiting.user, /^- \*\*F2\*\* .*\n(?:.*\n)*? {2}- ❓ Options:$/m);
   assert.doesNotMatch(waiting.user, /Arbiter's call/);
 });
 
 withSandbox('a stop hands the unruled questions of worth back to the user under options, and answering continues the run with the flag standing', (s) => {
-  s.call('start', { level: 'medium', mode: 'loop', target: 't', autonomous: true });
+  s.call('start', { level: 'medium', target: 't', autonomous: true });
   s.call('report', { ...VERIFIED, ...judged([fix(1), fix(2)]) });
   s.call('outcomes', { outcomes: [{ id: 'F1', outcome: 'parked', kind: 'worth', options: OPTIONS }] });
   s.call('answers', { answers: [{ id: 'F1', action: 'queue' }] });
@@ -1596,7 +1491,7 @@ withSandbox('a stop hands the unruled questions of worth back to the user under 
 });
 
 withSandbox("a parked outcome carries its kind, and a reverted batch's members take the head's", (s) => {
-  const start = s.call('start', { level: 'medium', mode: 'loop', target: 't', autonomous: true });
+  s.call('start', { level: 'medium', target: 't', autonomous: true });
   s.call('report', { ...VERIFIED, ...judged([fix(1), fix(2), fix(3)]) });
   const bare = s.call('outcomes', { outcomes: [{ id: 'F1', outcome: 'parked', options: OPTIONS }] });
   assert.equal(bare.status, 2);
@@ -1607,22 +1502,21 @@ withSandbox("a parked outcome carries its kind, and a reverted batch's members t
     outcomes: [{ id: 'F1', outcome: 'parked', kind: 'worth', with: ['F2', 'F3'], tried: 'reverted the batch; `f1.test.ts` stays red', options: OPTIONS }],
   });
   assert.match(reverted.user, /Arbiter's call/);
-  const file = /^state: (.+)$/m.exec(start.agent)?.[1] as string;
-  const findings = JSON.parse(fs.readFileSync(file, 'utf8')).findings as { id: number; kind?: string }[];
+  const findings = s.state().findings as { id: number; kind?: string }[];
   assert.deepEqual(findings.map((f) => f.kind), ['worth', 'worth', 'worth']);
   s.call('answers', { answers: [{ id: 'F1', action: 'skip', reason: '⚖️ not worth a second attempt' }] });
   assert.match(s.call('close').user, /^`GREEN: /);
 });
 
-withSandbox('under --fsd a spec finding takes its recommended route: the advice names it at report and on a batch, and the switch takes the routes parked before it', (s) => {
-  s.call('start', { level: 'medium', mode: 'loop', target: 't', autonomous: true });
+withSandbox('under --auto a spec finding takes its recommended route: the advice names it at report and on a batch, and the switch takes the routes parked before it', (s) => {
+  s.call('start', { level: 'medium', target: 't', autonomous: true });
   const missing = s.call('report', { ...VERIFIED, ...judged([{ ...SPEC, ruling: 'fix', opinion: 'ok' }]) });
   assert.equal(missing.status, 2);
-  assert.match(missing.agent, /^input error: input\.candidates\[0\]\.options: under --fsd a spec finding carries its routes as options, since the run takes the recommended one$/m);
+  assert.match(missing.agent, /^input error: input\.candidates\[0\]\.options: under --auto a spec finding carries its routes as options, since the run takes the recommended one$/m);
   const flagged = s.call('report', { ...VERIFIED, ...judged([{ ...SPEC, ruling: 'fix', opinion: 'ok', options: ANNOTATE }, fix(2)]) });
-  assert.match(flagged.agent, /^next: apply F2\nnext: take the recommended route of F1 \(B: annotate the spec\), as LOOP\.md's Hands off says\nthen: call outcomes over F1, F2$/m);
+  assert.match(flagged.agent, /^next: apply F2\nnext: take the recommended route of F1 \(B: annotate the spec\), as SKILL\.md's Hands off says\nthen: call outcomes over F1, F2$/m);
 
-  s.call('start', { level: 'medium', mode: 'loop', target: 't', fresh: true });
+  s.call('start', { level: 'medium', target: 't', fresh: true });
   const parked = s.call('report', {
     ...VERIFIED,
     ...judged([{ ...SPEC, ruling: 'fix', opinion: 'ok', options: ROUTES }, { ...SPEC, section: 'Quotas §4', ruling: 'fix', opinion: 'ok', options: ANNOTATE }, fix(3)]),
@@ -1657,7 +1551,7 @@ withSandbox('under --fsd a spec finding takes its recommended route: the advice 
 });
 
 withSandbox('a WAITING close lists the spec revisions and still renders no pointer, and a close without any lists none', (s) => {
-  s.call('start', { level: 'medium', mode: 'loop', target: 't' });
+  s.call('start', { level: 'medium', target: 't' });
   s.call('report', { ...VERIFIED, ...judged([{ ...SPEC, ruling: 'fix', opinion: 'ok', options: ROUTES }, fix(2)]) });
   s.call('outcomes', {
     outcomes: [
@@ -1670,7 +1564,7 @@ withSandbox('a WAITING close lists the spec revisions and still renders no point
   assert.match(waiting.user, /^`WAITING: /);
   assert.match(waiting.user, /📝 \*\*\/ca-compound material\*\*/);
   assert.equal(waiting.agent.split('\n').at(-1), 'pointer: none until the user answers F2; answers resumes this run');
-  s.call('start', { level: 'medium', mode: 'loop', target: 't', fresh: true });
+  s.call('start', { level: 'medium', target: 't', fresh: true });
   s.call('report', { ...VERIFIED, ...judged([{ ...SPEC, ruling: 'fix', opinion: 'ok', options: ROUTES }]) });
   s.call('outcomes', { outcomes: [{ id: 'F1', outcome: 'routed', route: 'A', reason: 'code aligned' }] });
   s.call('report', { ...VERIFIED, delta_over: ['F1'], arbiter: {}, candidates: [] });
@@ -1680,11 +1574,236 @@ withSandbox('a WAITING close lists the spec revisions and still renders no point
   assert.equal(green.agent.split('\n').at(-1), 'pointer: /ca-commit (user-invoked), since every fix was re-reviewed');
 });
 
+// ── a review without edits ─────────────────────────────────────────────────────────────────────
+
+const REVIEWED = (n: string) => `\`REVIEWED: ${n}, nothing edited\` · say "fix them" to go on`;
+
+// A review without edits, at medium, whose report kept the candidates ruled fix.
+function reviewed(s: ReturnType<typeof sandbox>, candidates: Record<string, unknown>[], start: Record<string, unknown> = {}) {
+  s.call('start', { level: 'medium', target: 't', no_edits: true, ...start });
+  return s.call('report', { ...VERIFIED, ...judged(candidates) });
+}
+
+withSandbox('a review without edits ends on its findings: the count, each serious decline, and no step handed over', (s) => {
+  const out = reviewed(s, [
+    { ...LRU, ruling: 'fix', opinion: 'one line' },
+    { ...SPEC, ruling: 'fix', opinion: 'ok', options: ROUTES },
+    bug(3, { ruling: 'decline', opinion: 'the path is test-only' }),
+    { ...REUSE, ruling: 'decline', opinion: 'no abort signal there' },
+  ]);
+  assert.equal(out.status, 0);
+  assert.equal(
+    out.user,
+    [
+      '🐛 correctness · 📜 spec · ⚖️ arbiter',
+      '',
+      '**R1** 🔎 certifying · medium · 4 found · 4 new · ⚖️ 2 declined · checks pass',
+      '',
+      '- **F1** 🐛 `src/cache/lru.ts:42`: `evict()` drops the entry it just inserted\\',
+      '  → capacity=2, set a, b, c → `get(c)` is undefined',
+      '- **F2** 📜 `spec: Rate limiting §2`: the limit is keyed per user, but the spec says per API key\\',
+      '  → a user with 2 keys gets half the quota the spec promises',
+      '  - ❓ Options:',
+      '    - A, recommended: key the limit per API key. The spec is the contract.',
+      '    - B: annotate the spec. Per user may have been deliberate.',
+      '',
+      REVIEWED('2 findings'),
+      '',
+      '- **F3** 🐛 `src/f3.ts:3`: bug 3\\',
+      '  ⚖️ declined: the path is test-only',
+    ].join('\n'),
+  );
+  assert.equal(out.handoff, undefined);
+  assert.equal(
+    out.shown,
+    'paste: everything above the delimiter into your message, unaltered\nended: the review stops here without edits; end your message on the block, with no flow pointer',
+  );
+  assert.equal(s.state().phase, 'done');
+  for (const kind of ['fix', 'round', 'close']) assert.deepEqual(s.hook(kind), { status: 0, stdout: '', stderr: '' });
+  assert.ok(reviewed(s, [fix(1)]).user.endsWith(`\n\n${REVIEWED('1 finding')}`));
+});
+
+withSandbox('a review without edits still says the tree moved, and one that kept nothing ends as any other run', (s) => {
+  s.call('start', { level: 'medium', target: 't', no_edits: true });
+  s.write('src/a.ts', 'export const a = 2;\n');
+  assert.equal(s.call('report', { ...VERIFIED, ...judged([fix(1)]) }).user.split('\n')[0], MOVED);
+  const clean = reviewed(s, [bug(1, { ruling: 'decline', opinion: 'rare' })]);
+  assert.doesNotMatch(clean.user, /REVIEWED/);
+  assert.match(clean.agent, /^next: call close$/m);
+  assert.match(s.call('close').user, /^`GREEN: /);
+});
+
+withSandbox('a spec finding of a review without edits needs its routes, which its row shows', (s) => {
+  const out = reviewed(s, [{ ...SPEC, ruling: 'fix', opinion: 'ok' }]);
+  assert.equal(out.status, 2);
+  assert.match(out.agent, /^input error: input\.candidates\[0\]\.options: a review without edits shows a spec finding's two routes$/m);
+});
+
+withSandbox('"fix them" resumes a review without edits with its first batch, and the run then loops as any other', (s) => {
+  reviewed(s, [fix(1), fix(2)]);
+  const out = s.call('resume');
+  assert.equal(out.status, 0);
+  assert.equal(out.user, '');
+  assert.equal(out.agent, 'next: apply F1, F2\nthen: call outcomes over F1, F2');
+  s.write('src/a.ts', 'export const a = 2;\n');
+  const batch = s.call('outcomes', { outcomes: [1, 2].map((id) => ({ id, outcome: 'fixed' })) });
+  assert.equal(batch.handoff, 'round');
+  assert.match(handedDiff(s, batch).text, /^\+export const a = 2;$/m);
+  s.call('report', { ...VERIFIED, delta_over: ['F1', 'F2'], candidates: [] });
+  assert.match(s.call('close').user, /^`GREEN: /);
+});
+
+withSandbox('a review without edits resumed in part skips the findings the user left', (s) => {
+  reviewed(s, [fix(1), fix(2), fix(3), fix(4)]);
+  const left = s.call('outcomes', { outcomes: [1, 3].map((id) => ({ id, outcome: 'skipped', reason: 'you: leave it' })) });
+  assert.equal(left.handoff, undefined);
+  assert.match(left.agent, /^recorded: the review stays ended; call resume once the user asks for the fixes$/m);
+  assert.match(s.call('resume').agent, /^next: apply F2, F4$/m);
+});
+
+withSandbox("the user's own fixes after a review without edits leave it ended, and resuming starts on their delta round", (s) => {
+  reviewed(s, [fix(1), fix(2)]);
+  s.write('src/a.ts', 'export const a = 2;\n');
+  const own = s.call('outcomes', { outcomes: [{ id: 'F1', outcome: 'fixed' }] });
+  assert.equal(own.handoff, undefined);
+  assert.doesNotMatch(own.agent, /^(next|then):/m);
+  assert.equal(s.state().phase, 'done');
+  const resumed = s.call('resume');
+  assert.match(resumed.agent, /delta_over \["F1"\]/);
+  assert.match(handedDiff(s, resumed).text, /^\+export const a = 2;$/m);
+  assert.match(s.call('report', { ...VERIFIED, delta_over: ['F1'], candidates: [] }).agent, /^next: apply F2$/m);
+});
+
+withSandbox('a route picked in reply to a review without edits is recorded before it resumes, so the finding is applied rather than parked', (s) => {
+  reviewed(s, [{ ...SPEC, ruling: 'fix', opinion: 'ok', options: ROUTES }, fix(2)]);
+  const picked = s.call('answers', { answers: [{ id: 'F1', action: 'queue' }] });
+  assert.equal(picked.status, 0);
+  assert.equal(picked.handoff, undefined);
+  assert.match(picked.agent, /^recorded: the review stays ended; call resume once the user asks for the fixes$/m);
+  assert.equal(s.call('resume').agent, 'next: apply F1, F2\nthen: call outcomes over F1, F2');
+  // A route left unpicked is parked for them, as in any run.
+  reviewed(s, [{ ...SPEC, ruling: 'fix', opinion: 'ok', options: ROUTES }], { fresh: true });
+  assert.match(s.call('resume').agent, /^next: park F1 with the two routes as options/m);
+});
+
+withSandbox('a new start after a review without edits begins a fresh run, and one asking for no edits never continues a run at work', (s) => {
+  reviewed(s, [fix(1)]);
+  assert.match(s.call('start', { level: 'medium', target: 't' }).agent, /^next: run Scope and the gate, then call report$/m);
+  assert.match(s.call('report', { ...VERIFIED, ...judged([fix(9)]) }).user, /^\*\*R1\*\* .*\n\n- \*\*F1\*\* /);
+  assert.match(s.call('start', { level: 'medium', target: 't', no_edits: true }).agent, /^next: run Scope and the gate, then call report$/m);
+  // Relaunched before its report, as a compaction leads to, the run keeps the ask.
+  s.call('start', { level: 'medium', target: 't' });
+  assert.match(s.call('report', { ...VERIFIED, ...judged([fix(1)]) }).user, /^`REVIEWED: 1 finding, nothing edited`/m);
+});
+
+withSandbox('a hands-off review without edits stops the same, and resumes hands off', (s) => {
+  const out = reviewed(s, [{ ...SPEC, ruling: 'fix', opinion: 'ok', options: ROUTES }], { autonomous: true });
+  assert.match(out.user, /^`REVIEWED: 1 finding, nothing edited`/m);
+  assert.match(s.call('resume').agent, /^next: take the recommended route of F1 \(A: key the limit per API key\)/m);
+});
+
+// ── what a run proves ──────────────────────────────────────────────────────────────────────────
+
+const UNPROVEN = [
+  { choice: 'apply the fix unproven', reasoning: 'The race is real, if rare.', recommended: true },
+  { choice: 'leave it', reasoning: 'No test guards the change.' },
+];
+const BLOCKED = 'the race needs two processes, which the suite cannot start';
+
+withSandbox('a fix whose case cannot be built is asked, then lands unproven, its row and the ending saying what blocked the case', (s) => {
+  s.call('start', { level: 'medium', target: 't' });
+  s.call('report', { ...VERIFIED, ...judged([fix(1)]) });
+  s.call('outcomes', { outcomes: [{ id: 'F1', outcome: 'parked', kind: 'worth', tried: BLOCKED, options: UNPROVEN }] });
+  assert.match(s.call('answers', { answers: [{ id: 'F1', action: 'queue' }] }).agent, /^next: apply F1$/m);
+  s.write('src/a.ts', 'export const a = 2;\n');
+  const out = s.call('outcomes', { outcomes: [{ id: 'F1', outcome: 'fixed', unproven: true }] });
+  const row = `- **F1** ~~🐛 \`src/f1.ts:1\`: bug 1~~\\\n  🧪 unproven: ${BLOCKED}`;
+  assert.equal(out.user, row);
+  assert.doesNotMatch(out.agent, /asked_twice/);
+  s.call('report', { ...VERIFIED, delta_over: ['F1'], candidates: [] });
+  assert.equal(
+    s.call('close').user,
+    [
+      '`GREEN: nothing left to fix or re-review, checks pass`\\',
+      '1 fix unproven: F1\\',
+      '🧾 1 certifying pass, 1 delta round · fixed 1 correctness',
+      '',
+      '🐛 correctness',
+      '',
+      row,
+    ].join('\n'),
+  );
+});
+
+withSandbox('an unproven fix takes what blocked its case with the outcome, and is refused without it or on another outcome', (s) => {
+  s.call('start', { level: 'medium', target: 't' });
+  s.call('report', { ...VERIFIED, ...judged([fix(1)]) });
+  const bare = s.call('outcomes', { outcomes: [{ id: 'F1', outcome: 'fixed', unproven: true }] });
+  assert.equal(bare.status, 2);
+  assert.match(bare.agent, /^input error: input\.outcomes\[0\]\.tried: say what blocked the case of an unproven fix$/m);
+  const skipped = s.call('outcomes', { outcomes: [{ id: 'F1', outcome: 'skipped', reason: 'r', unproven: true }] });
+  assert.equal(skipped.status, 2);
+  assert.match(skipped.agent, /^input error: input\.outcomes\[0\]\.unproven: marks a fixed outcome only$/m);
+  assert.match(s.call('outcomes', { outcomes: [{ id: 'F1', outcome: 'fixed', unproven: true, tried: BLOCKED }] }).user, /\n {2}🧪 unproven: the race needs/);
+});
+
+// A spec finding whose align route the user or their deputy picked, or that the switch to hands off took.
+for (const taken of [false, true]) {
+  withSandbox(`a spec finding ${taken ? 'the switch to hands off routed' : 'the user routed'} and no case proves does not trip the stop on a question asked twice`, (s) => {
+    s.call('start', { level: 'medium', target: 't' });
+    s.call('report', { ...VERIFIED, ...judged([{ ...SPEC, ruling: 'fix', opinion: 'ok', options: ROUTES }]) });
+    s.call('outcomes', { outcomes: [{ id: 'F1', outcome: 'parked', kind: 'user' }] });
+    s.call('answers', { autonomous: taken || undefined, answers: [{ id: 'F1', action: 'queue' }] });
+    if (taken) {
+      const asked = s.call('outcomes', { outcomes: [{ id: 'F1', outcome: 'parked', kind: 'worth', tried: BLOCKED, options: UNPROVEN }] });
+      assert.match(asked.user, /⚖️ Arbiter's call:/);
+      assert.match(asked.agent, /^next: put F1 to the arbiter/m);
+      s.call('answers', { answers: [{ id: 'F1', action: 'queue' }] });
+    }
+    const fixed = s.call('outcomes', { outcomes: [{ id: 'F1', outcome: 'fixed', unproven: true, tried: BLOCKED }] });
+    assert.equal(fixed.status, 0);
+    assert.doesNotMatch(fixed.agent, /asked_twice/);
+  });
+}
+
+withSandbox('a hands-off run puts an unprovable fix to the arbiter, for a correctness and a spec finding alike, and leaving it counts it unfixed', (s) => {
+  s.call('start', { level: 'medium', target: 't', autonomous: true });
+  s.call('report', { ...VERIFIED, ...judged([fix(1), { ...SPEC, ruling: 'fix', opinion: 'ok', options: ROUTES }]) });
+  const asked = s.call('outcomes', { outcomes: [1, 2].map((id) => ({ id, outcome: 'parked', kind: 'worth', tried: BLOCKED, options: UNPROVEN })) });
+  assert.match(asked.agent, /^next: put F1, F2 to the arbiter/m);
+  s.call('answers', { answers: [1, 2].map((id) => ({ id, action: 'skip', reason: '⚖️ too rare to ship blind' })) });
+  assert.match(s.call('close').user, /^1 correctness finding left unfixed: F1 · 1 spec finding left unfixed: F2\\$/m);
+});
+
+withSandbox("the ending names the correctness findings left unfixed, a backed-out one included, never a decline, a quality finding or the arbiter's own", (s) => {
+  s.call('start', { level: 'medium', target: 't' });
+  s.call('report', {
+    ...VERIFIED,
+    ...judged([fix(1), fix(2), { ...REUSE, ruling: 'fix', opinion: 'ok' }, bug(4, { ruling: 'decline', opinion: 'rare' }), bug(5, { ruling: 'decline', opinion: 'rare' })]),
+  });
+  s.write('src/a.ts', 'export const a = 2;\n');
+  s.call('outcomes', {
+    outcomes: [
+      { id: 'F1', outcome: 'fixed' },
+      { id: 'F2', outcome: 'skipped', reason: '`f2.test.ts` passes on the unfixed code' },
+      { id: 'F3', outcome: 'skipped', reason: 'the helper moved' },
+      // The user overruled this decline, then left the finding.
+      { id: 'F5', outcome: 'parked', kind: 'user', options: OPTIONS },
+    ],
+  });
+  s.call('answers', { answers: [{ id: 'F5', action: 'skip', reason: 'you: leave it' }] });
+  const own = (against: string) => ({ findings: [{ against, action: 'back out', summary: `the fix for ${against} costs too much`, change: 'revert it' }] });
+  s.call('report', { ...VERIFIED, delta_over: ['F1'], arbiter: own('F1'), candidates: [] });
+  s.call('outcomes', { outcomes: [{ id: 'F6', outcome: 'fixed' }] });
+  s.call('report', { ...VERIFIED, delta_over: ['F6'], candidates: [] });
+  assert.match(s.call('close').user, /^⚖️ 1 declined, 1 listed · 3 correctness findings left unfixed: F1, F2, F5\\$/m);
+});
+
 // ── hand-off ───────────────────────────────────────────────────────────────────────────────────
 
 withSandbox('a block the run acts on ends the turn, and the Stop hook resumes it with the step once', (s) => {
-  s.call('start', { level: 'medium', mode: 'fix', target: 't' });
-  const out = s.call('report', { spec: false, candidates: [bug(1)] });
+  s.call('start', { level: 'medium', target: 't' });
+  const out = s.call('report', { ...VERIFIED, candidates: [bug(1)] });
   assert.equal(out.shown, HANDOFF);
   assert.equal(out.handoff, 'fix');
   assert.equal(s.hook('round').status, 0);
@@ -1692,26 +1811,19 @@ withSandbox('a block the run acts on ends the turn, and the Stop hook resumes it
   const resumed = s.hook('fix');
   assert.equal(resumed.status, 2);
   assert.equal(resumed.stdout, '');
-  assert.match(resumed.stderr, /^next: apply F1 in ID order\nthen: call outcomes over F1$/m);
+  assert.match(resumed.stderr, /^next: apply F1\nthen: call outcomes over F1$/m);
   assert.deepEqual(s.pending(), []);
   assert.deepEqual(s.hook('fix'), { status: 0, stdout: '', stderr: '' });
 });
 
-withSandbox('each loop step hands over under its kind; a clean pass, a report-only run and a finished --fix run hand nothing over', (s) => {
-  s.call('start', { level: 'medium', mode: 'loop', target: 't' });
-  assert.equal(s.call('report', { spec: false, checks: 'baseline', arbiter: {}, candidates: [bug(1)] }).handoff, 'fix');
+withSandbox('each step hands over under its kind; a clean pass and a close hand nothing over', (s) => {
+  s.call('start', { level: 'medium', target: 't' });
+  assert.equal(s.call('report', { spec: false, checks: 'baseline', failing: 0, arbiter: {}, candidates: [bug(1)] }).handoff, 'fix');
   assert.equal(s.call('outcomes', { outcomes: [{ id: 'F1', outcome: 'fixed' }] }).handoff, 'round');
-  const clean = s.call('report', { spec: false, checks: 'baseline', delta_over: ['F1'], candidates: [] });
+  const clean = s.call('report', { spec: false, checks: 'baseline', failing: 0, delta_over: ['F1'], candidates: [] });
   assert.equal(clean.handoff, undefined);
   assert.match(clean.agent, /^next: call close$/m);
   assert.equal(s.call('close').handoff, undefined);
-  s.call('start', { level: 'medium', mode: 'report', target: 't' });
-  assert.equal(s.call('report', { spec: false, candidates: [bug(1)] }).handoff, undefined);
-  s.call('start', { level: 'medium', mode: 'fix', target: 't' });
-  s.call('report', { spec: false, candidates: [bug(1)] });
-  const last = s.call('outcomes', { outcomes: [{ id: 'F1', outcome: 'fixed' }] });
-  assert.equal(last.handoff, undefined);
-  assert.match(last.shown, /^paste: everything above the delimiter into your message, unaltered\nnext: close with the flow pointer$/);
 });
 
 withSandbox('an edit repaired in settling a red is recorded first, and blocks the close until a round covers it', (s) => {
@@ -1727,7 +1839,7 @@ withSandbox('an edit repaired in settling a red is recorded first, and blocks th
 });
 
 withSandbox("a delta round that leaves out a fix its diff holds is rejected, since the handed diff spans every fix on the record", (s) => {
-  s.call('start', { level: 'medium', mode: 'loop', target: 't' });
+  s.call('start', { level: 'medium', target: 't' });
   s.call('report', { ...VERIFIED, ...judged([fix(1), fix(2)]) });
   s.call('outcomes', { outcomes: [1, 2].map((n) => ({ id: `F${n}`, outcome: 'fixed' })) });
   const partial = s.call('report', { ...VERIFIED, delta_over: ['F1'], candidates: [] });
@@ -1737,13 +1849,13 @@ withSandbox("a delta round that leaves out a fix its diff holds is rejected, sin
 });
 
 withSandbox('a round whose candidates were all refuted, with no arbiter reply, carries no arbiter count', (s) => {
-  s.call('start', { level: 'medium', mode: 'loop', target: 't' });
+  s.call('start', { level: 'medium', target: 't' });
   const out = s.call('report', { ...VERIFIED, candidates: [{ ...bug(1), verdict: 'refuted', settled_inline: true }] });
   assert.doesNotMatch(out.user, /⚖️/);
 });
 
 withSandbox('the run certifies once, and the arbiter may ask for one more pass, once, a stop notwithstanding', (s) => {
-  s.call('start', { level: 'medium', mode: 'loop', target: 't' });
+  s.call('start', { level: 'medium', target: 't' });
   assert.match(s.call('close').agent, /^input error: no ending reached: a certifying pass is due$/m);
   s.call('report', { ...VERIFIED, ...judged([fix(1)]) });
   s.call('outcomes', { outcomes: [{ id: 'F1', outcome: 'fixed' }] });
@@ -1768,8 +1880,8 @@ withSandbox('the run certifies once, and the arbiter may ask for one more pass, 
 });
 
 withSandbox('a fix answered in after a GREEN close continues the run into a delta round', (s) => {
-  s.call('start', { level: 'medium', mode: 'loop', target: 't' });
-  s.call('report', { spec: false, checks: 'baseline', ...judged([bug(1, { ruling: 'decline', opinion: 'no' })]) });
+  s.call('start', { level: 'medium', target: 't' });
+  s.call('report', { spec: false, checks: 'baseline', failing: 0, ...judged([bug(1, { ruling: 'decline', opinion: 'no' })]) });
   assert.match(s.call('close').user, /GREEN/);
   s.call('outcomes', { outcomes: [{ id: 'F1', outcome: 'parked', kind: 'user', options: OPTIONS }] });
   assert.match(s.call('answers', { answers: [{ id: 'F1', action: 'queue' }] }).agent, /^next: apply F1$/m);
@@ -1779,8 +1891,8 @@ withSandbox('a fix answered in after a GREEN close continues the run into a delt
 });
 
 withSandbox('a stop tripped after a GREEN close is announced, and the run it continues re-reviews its fixes', (s) => {
-  s.call('start', { level: 'medium', mode: 'loop', target: 't' });
-  s.call('report', { spec: false, checks: 'baseline', ...judged([bug(1, { ruling: 'decline', opinion: 'no' })]) });
+  s.call('start', { level: 'medium', target: 't' });
+  s.call('report', { spec: false, checks: 'baseline', failing: 0, ...judged([bug(1, { ruling: 'decline', opinion: 'no' })]) });
   assert.match(s.call('close').user, /GREEN/);
   s.call('outcomes', { outcomes: [{ id: 'F1', outcome: 'parked', kind: 'user', options: OPTIONS }] });
   s.call('answers', { answers: [{ id: 'F1', action: 'queue' }] });
@@ -1792,7 +1904,7 @@ withSandbox('a stop tripped after a GREEN close is announced, and the run it con
 });
 
 withSandbox('a fix recorded after a STOP hands nothing over and points at what continues the run', (s) => {
-  s.call('start', { level: 'medium', mode: 'loop', target: 't' });
+  s.call('start', { level: 'medium', target: 't' });
   s.call('report', { ...VERIFIED, ...judged([fix(1), fix(2)]) });
   s.call('outcomes', { outcomes: [{ id: 'F1', outcome: 'parked', kind: 'user', options: OPTIONS }] });
   s.call('answers', { answers: [{ id: 'F1', action: 'queue' }] });
@@ -1800,14 +1912,14 @@ withSandbox('a fix recorded after a STOP hands nothing over and points at what c
   assert.match(s.call('close', { standing: [{ id: 'F2', options: OPTIONS }] }).user, /STOP/);
   const out = s.call('outcomes', { outcomes: [{ id: 'F2', outcome: 'fixed' }] });
   assert.equal(out.handoff, undefined);
-  assert.match(out.shown, /^next: the run stopped; answers or a --loop start continues it$/m);
+  assert.match(out.shown, /^next: the run stopped; answers or a new start continues it$/m);
 });
 
 withSandbox(
   'a harness without the Stop hook keeps the block and its step in one output, the block to be sent before a step that edits',
   (s) => {
-    s.call('start', { level: 'medium', mode: 'loop', target: 't' });
-    const out = s.call('report', { spec: false, checks: 'baseline', candidates: [bug(1)] });
+    s.call('start', { level: 'medium', target: 't' });
+    const out = s.call('report', { spec: false, checks: 'baseline', failing: 0, candidates: [bug(1)] });
     assert.equal(out.handoff, undefined);
     assert.match(
       out.shown,
@@ -1820,35 +1932,35 @@ withSandbox(
 );
 
 withSandbox('a later call drops the hand-off its turn end never collected', (s) => {
-  s.call('start', { level: 'medium', mode: 'fix', target: 't' });
-  s.call('report', { spec: false, candidates: [bug(1)] });
+  s.call('start', { level: 'medium', target: 't' });
+  s.call('report', { ...VERIFIED, candidates: [bug(1)] });
   assert.equal(s.pending().length, 1);
   s.call('held');
   assert.equal(s.pending().length, 1);
   s.call('outcomes', { outcomes: [{ id: 'F1', outcome: 'fixed' }] });
-  assert.deepEqual(s.pending(), []);
+  assert.deepEqual(s.pending(), [`test-session-${s.hash}.round.pending`]);
 });
 
 withSandbox('a run the user resumes, no hook having run, takes its step from resume', (s) => {
-  s.call('start', { level: 'medium', mode: 'fix', target: 't' });
-  s.call('report', { spec: false, candidates: [bug(1)] });
+  s.call('start', { level: 'medium', target: 't' });
+  s.call('report', { ...VERIFIED, candidates: [bug(1)] });
   const out = s.call('resume');
   assert.equal(out.status, 0);
   assert.equal(out.user, '');
-  assert.match(out.agent, /^next: apply F1 in ID order$/m);
+  assert.match(out.agent, /^next: apply F1$/m);
   assert.deepEqual(s.pending(), []);
   assert.match(s.call('resume').agent, /^nothing handed over: no step is pending$/);
 });
 
 withSandbox('a hand-off older than its turn never wakes the agent, and waits for the run its user resumes', (s) => {
-  s.call('start', { level: 'medium', mode: 'fix', target: 't' });
-  s.call('report', { spec: false, candidates: [bug(1)] });
+  s.call('start', { level: 'medium', target: 't' });
+  s.call('report', { ...VERIFIED, candidates: [bug(1)] });
   const [marker] = s.pending();
   const old = new Date(Date.now() - 11 * 60 * 1000);
   fs.utimesSync(path.join(s.dir, marker), old, old);
   assert.deepEqual(s.hook('fix'), { status: 0, stdout: '', stderr: '' });
   assert.equal(s.pending().length, 1);
-  assert.match(s.call('resume').agent, /^next: apply F1 in ID order$/m);
+  assert.match(s.call('resume').agent, /^next: apply F1$/m);
 });
 
 test('each hand-off kind has a Stop hook in the frontmatter, run by node alone and its exit code kept, so any shell runs it', () => {
@@ -1865,32 +1977,30 @@ withSandbox("the Stop hook never wakes the agent on a bad input, a missing run o
   assert.equal(s.hook('fix', 'not json').status, 1);
   assert.equal(s.hook('fix', { session_id: 'other', cwd: s.repo }).status, 0);
   assert.equal(s.hook('sideways').status, 1);
-  s.call('start', { level: 'medium', mode: 'fix', target: 't' });
-  s.call('report', { spec: false, candidates: [bug(1)] });
+  s.call('start', { level: 'medium', target: 't' });
+  s.call('report', { ...VERIFIED, candidates: [bug(1)] });
   assert.deepEqual(s.hook('fix', { session_id: 'other', cwd: s.repo }), { status: 0, stdout: '', stderr: '' });
   assert.equal(s.pending().length, 1);
 });
 
 // ── the tree a round reviewed ──────────────────────────────────────────────────────────────────
 
-for (const mode of ['fix', 'loop']) {
-  withSandbox(`a ${mode} report over a tree that changed since its round was handed over says so at its top, and still hands its step over`, (s) => {
-    s.call('start', { level: 'medium', mode, target: 't' });
-    s.write('src/a.ts', 'export const a = 2;\n');
-    const out = s.call('report', { ...VERIFIED, ...judged([fix(1)]) });
-    assert.equal(out.status, 0);
-    assert.equal(out.user.split('\n')[0], MOVED);
-    assert.equal(out.user.split('\n')[1], '');
-    assert.equal(out.shown, `${HANDOFF}\n${MOVED_AGENT}`);
-    assert.equal(out.handoff, 'fix');
-    assert.match(out.agent, /^next: apply F1/m);
-  });
-}
+withSandbox('a report over a tree that changed since its round was handed over says so at its top, and still hands its step over', (s) => {
+  s.call('start', { level: 'medium', target: 't' });
+  s.write('src/a.ts', 'export const a = 2;\n');
+  const out = s.call('report', { ...VERIFIED, ...judged([fix(1)]) });
+  assert.equal(out.status, 0);
+  assert.equal(out.user.split('\n')[0], MOVED);
+  assert.equal(out.user.split('\n')[1], '');
+  assert.equal(out.shown, `${HANDOFF}\n${MOVED_AGENT}`);
+  assert.equal(out.handoff, 'fix');
+  assert.match(out.agent, /^next: apply F1/m);
+});
 
 withSandbox('a report over an unchanged tree, or one edited and restored, says nothing of the tree', (s) => {
   for (const edit of [() => {}, () => s.write('src/a.ts', 'export const a = 2;\n')]) {
     s.write('src/a.ts', 'export const a = 3;\n');
-    s.call('start', { level: 'medium', mode: 'fix', target: 't' });
+    s.call('start', { level: 'medium', target: 't', fresh: true });
     edit();
     s.write('src/a.ts', 'export const a = 3;\n');
     const out = s.call('report', { ...VERIFIED, ...judged([fix(1)]) });
@@ -1901,10 +2011,10 @@ withSandbox('a report over an unchanged tree, or one edited and restored, says n
 
 withSandbox('a newly created untracked file counts as a change, an ignored one does not', (s) => {
   s.write('.gitignore', 'dist/\n');
-  s.call('start', { level: 'medium', mode: 'fix', target: 't' });
+  s.call('start', { level: 'medium', target: 't' });
   s.write('dist/out.js', 'built\n');
   assert.doesNotMatch(s.call('report', { ...VERIFIED, ...judged([fix(1)]) }).user, /working tree/);
-  s.call('start', { level: 'medium', mode: 'fix', target: 't' });
+  s.call('start', { level: 'medium', target: 't', fresh: true });
   s.write('src/new.ts', 'export const b = 1;\n');
   assert.equal(s.call('report', { ...VERIFIED, ...judged([fix(1)]) }).user.split('\n')[0], MOVED);
 });
@@ -1921,18 +2031,9 @@ withSandbox('an edit made in the second the index was written, its size unchange
   edit('export const a = 2;\n');
   s.git('add', '--all');
   fs.utimesSync(path.join(s.repo, '.git/index'), second, second);
-  s.call('start', { level: 'medium', mode: 'fix', target: 't' });
+  s.call('start', { level: 'medium', target: 't' });
   edit('export const a = 3;\n');
   assert.equal(s.call('report', { ...VERIFIED, ...judged([fix(1)]) }).user.split('\n')[0], MOVED);
-});
-
-withSandbox('a report-only run says nothing of the tree, whatever it did', (s) => {
-  s.call('start', { level: 'medium', mode: 'report', target: 't' });
-  s.write('src/a.ts', 'export const a = 2;\n');
-  s.write('src/new.ts', 'export const b = 1;\n');
-  const out = s.call('report', { spec: true, verifiers: { count: 1, grouping: 'file' }, candidates: [bug(1)] });
-  assert.doesNotMatch(out.user, /working tree/);
-  assert.doesNotMatch(out.agent, /^moved:/m);
 });
 
 withSandbox("a run's calls leave the index, the refs and the stash as they were", (s) => {
@@ -1944,7 +2045,7 @@ withSandbox("a run's calls leave the index, the refs and the stash as they were"
   s.write('src/untracked.ts', 'untracked\n');
   const git = () => [s.git('ls-files', '--stage'), s.git('status', '--porcelain'), s.git('for-each-ref'), s.git('stash', 'list')];
   const before = git();
-  s.call('start', { level: 'medium', mode: 'loop', target: 't' });
+  s.call('start', { level: 'medium', target: 't' });
   s.call('report', { ...VERIFIED, ...judged([fix(1), fix(2)]) });
   s.write('src/a.ts', 'export const a = 4;\n');
   s.call('outcomes', { outcomes: [{ id: 'F1', outcome: 'fixed' }, { id: 'F2', outcome: 'parked', kind: 'user', options: OPTIONS }] });
@@ -1954,7 +2055,7 @@ withSandbox("a run's calls leave the index, the refs and the stash as they were"
 });
 
 withSandbox('a rejected report records no tree: resent corrected after the tree changed, it still says so', (s) => {
-  s.call('start', { level: 'medium', mode: 'fix', target: 't' });
+  s.call('start', { level: 'medium', target: 't' });
   s.write('src/a.ts', 'export const a = 2;\n');
   assert.equal(s.call('report', { ...VERIFIED, candidates: [{ ...bug(1), category: 'style' }] }).status, 2);
   assert.equal(s.call('report', { ...VERIFIED, ...judged([fix(1)]) }).user.split('\n')[0], MOVED);
@@ -1964,7 +2065,7 @@ withSandbox("a delta round is handed a `git diff` of its batch's edits alone, a 
   // Feature work the run reviews but never wrote, uncommitted like the batches.
   s.write('src/a.ts', 'export const a = 2;\n');
   s.write('src/feature.ts', 'export const feature = 1;\n');
-  s.call('start', { level: 'medium', mode: 'loop', target: 't' });
+  s.call('start', { level: 'medium', target: 't' });
   s.call('report', { ...VERIFIED, ...judged([fix(1)]) });
   s.write('src/a.ts', 'export const a = 3;\n');
   s.write('src/created.ts', 'export const created = 1;\n');
@@ -1982,7 +2083,7 @@ withSandbox("a delta round is handed a `git diff` of its batch's edits alone, a 
 });
 
 withSandbox("edits made before a report fall inside the next delta round's diff", (s) => {
-  s.call('start', { level: 'medium', mode: 'loop', target: 't' });
+  s.call('start', { level: 'medium', target: 't' });
   s.write('src/a.ts', 'export const a = 2;\n');
   assert.equal(s.call('report', { ...VERIFIED, ...judged([fix(1), fix(2)]) }).user.split('\n')[0], MOVED);
   s.write('src/created.ts', 'export const created = 1;\n');
@@ -1992,7 +2093,7 @@ withSandbox("edits made before a report fall inside the next delta round's diff"
 });
 
 withSandbox("an answers call between a round's hand-over and its report hides no change", (s) => {
-  s.call('start', { level: 'medium', mode: 'loop', target: 't' });
+  s.call('start', { level: 'medium', target: 't' });
   s.call('report', { ...VERIFIED, ...judged([fix(1), fix(2)]) });
   s.write('src/a.ts', 'export const a = 2;\n');
   const handed = handedDiff(s, s.call('outcomes', { outcomes: [{ id: 'F1', outcome: 'fixed' }, { id: 'F2', outcome: 'parked', kind: 'user', options: OPTIONS }] }));
@@ -2008,13 +2109,13 @@ withSandbox("an answers call between a round's hand-over and its report hides no
 });
 
 withSandbox('an outcomes call after a red batch was settled hands the delta round a diff holding the settling edits', (s) => {
-  s.call('start', { level: 'medium', mode: 'loop', target: 't' });
+  s.call('start', { level: 'medium', target: 't' });
   s.call('report', { ...VERIFIED, ...judged([fix(1)]) });
   s.write('src/a.ts', 'export const a = 2;\n');
   const batch = s.call('outcomes', { outcomes: [{ id: 'F1', outcome: 'fixed' }] });
   assert.match(
     batch.agent,
-    /^next: run the checks, settling a red batch as LOOP\.md says and then calling outcomes over any edit repaired or backed out, which hands the round a fresh diff$/m,
+    /^next: run the checks, settling a red batch as SKILL\.md says and then calling outcomes over any edit repaired or backed out, which hands the round a fresh diff$/m,
   );
   s.write('src/a.ts', 'export const a = 3;\n');
   const settled = handedDiff(s, s.call('outcomes', { outcomes: [{ id: 'F1', outcome: 'fixed' }] }));
@@ -2026,7 +2127,7 @@ withSandbox('an outcomes call after a red batch was settled hands the delta roun
 
 withSandbox('a batch that changed nothing the tree shows is handed no diff, and its round is reported with no candidates', (s) => {
   s.write('.gitignore', '.scratch/\n');
-  s.call('start', { level: 'medium', mode: 'loop', target: 't' });
+  s.call('start', { level: 'medium', target: 't' });
   s.call('report', { ...VERIFIED, ...judged([fix(1)]) });
   s.write('.scratch/spec.md', 'annotated\n');
   const out = s.call('outcomes', { outcomes: [{ id: 'F1', outcome: 'fixed' }] });
@@ -2070,7 +2171,7 @@ withReadOnlyStore('a store that refuses a snapshot leaves its objects beside the
   const objects = () => fs.readdirSync(path.join(s.repo, '.git', 'objects'), { recursive: true }).sort();
   const before = objects();
   s.write('src/new.ts', 'export const b = 1;\n');
-  const start = s.call('start', { level: 'medium', mode: 'loop', target: 't' });
+  const start = s.call('start', { level: 'medium', target: 't' });
   assert.equal(start.status, 0, start.agent);
   assert.doesNotMatch(s.call('report', { ...VERIFIED, ...judged([fix(1)]) }).user, /working tree/);
   s.write('src/a.ts', 'export const a = 2;\n');
@@ -2088,7 +2189,7 @@ withReadOnlyStore('a side store is pruned with its run and never before it, and 
   const eightDaysAgo = new Date(Date.now() - 8 * 24 * 60 * 60 * 1000);
   const age = (name: string) => fs.utimesSync(path.join(s.dir, name), eightDaysAgo, eightDaysAgo);
   s.write('src/new.ts', 'export const b = 1;\n');
-  s.call('start', { level: 'medium', mode: 'loop', target: 't' });
+  s.call('start', { level: 'medium', target: 't' });
   assert.ok(fs.existsSync(side));
   // A run at work keeps its store however old, since only its state file is written at every call.
   age(path.basename(side));
@@ -2098,12 +2199,12 @@ withReadOnlyStore('a side store is pruned with its run and never before it, and 
   }
   fs.writeFileSync(path.join(s.dir, 'old.json'), '{}');
   for (const name of ['old.json', 'old.objects', 'orphan.objects']) age(name);
-  const again = s.call('start', { level: 'medium', mode: 'loop', target: 't' });
+  const again = s.call('start', { level: 'medium', target: 't' });
   assert.equal(again.status, 0, again.agent);
   assert.deepEqual(fs.readdirSync(s.dir).sort(), [`test-session-${s.hash}.json`, path.basename(side)]);
 
   fs.writeFileSync(path.join(side, 'left-over'), '');
-  s.call('start', { level: 'medium', mode: 'loop', target: 't', fresh: true });
+  s.call('start', { level: 'medium', target: 't', fresh: true });
   assert.ok(!fs.existsSync(path.join(side, 'left-over')));
 });
 
@@ -2119,16 +2220,16 @@ withSandbox('input errors exit 2 and name the field or ID below the delimiter', 
   assert.equal(early.status, 2);
   assert.equal(early.agent, 'input error: no run in this session and worktree: call start first');
 
-  s.call('start', { level: 'medium', mode: 'fix', target: 't' });
+  s.call('start', { level: 'medium', target: 't' });
   const cases: [string, unknown, RegExp][] = [
     ['report', '{not json', /^input error: stdin: malformed JSON/],
-    ['report', { spec: true, candidates: [{ ...LRU, category: 'style' }] }, /input\.candidates\[0\]\.category: "style"/],
-    ['report', { spec: true, candidates: [{ ...LRU, verdict: undefined }] }, /input\.candidates\[0\]\.verdict: missing/],
+    ['report', { ...VERIFIED, candidates: [{ ...LRU, category: 'style' }] }, /input\.candidates\[0\]\.category: "style"/],
+    ['report', { ...VERIFIED, candidates: [{ ...LRU, verdict: undefined }] }, /input\.candidates\[0\]\.verdict: missing/],
     ['report', { candidates: [] }, /input\.spec: expected true or false/],
-    ['report', { spec: true, candidates: [{ ...LRU, failure_scenario: undefined }] }, /\.failure_scenario: missing/],
-    ['report', { spec: true, candidates: [{ ...SPEC, options: [ROUTES[1], ROUTES[1]] }] }, /options: mark exactly one recommended/],
+    ['report', { ...VERIFIED, candidates: [{ ...LRU, failure_scenario: undefined }] }, /\.failure_scenario: missing/],
+    ['report', { ...VERIFIED, candidates: [{ ...SPEC, options: [ROUTES[1], ROUTES[1]] }] }, /options: mark exactly one recommended/],
     ['outcomes', { outcomes: [{ id: 'F99', outcome: 'fixed' }] }, /input\.outcomes\[0\]\.id: unknown finding "F99"/],
-    ['start', { level: 'max', mode: 'fix', target: 't' }, /input\.level: "max" is not one of inline, low, medium, high/],
+    ['start', { level: 'max', target: 't' }, /input\.level: "max" is not one of inline, low, medium, high/],
   ];
   for (const [command, input, message] of cases) {
     const out = s.call(command, input);
@@ -2136,7 +2237,7 @@ withSandbox('input errors exit 2 and name the field or ID below the delimiter', 
     assert.equal(out.user, '');
     assert.match(out.agent, message);
   }
-  s.call('report', { spec: true, verifiers: { count: 1, grouping: 'file' }, candidates: [LRU] });
+  s.call('report', { spec: true, checks: 'baseline', failing: 0, candidates: [LRU] });
   const skipped = s.call('outcomes', { outcomes: [{ id: 'F1', outcome: 'skipped' }] });
   assert.equal(skipped.status, 2);
   assert.match(skipped.agent, /input\.outcomes\[0\]\.reason: missing/);
@@ -2153,7 +2254,7 @@ withSandbox('a stdin held open with nothing written reads as no input', (s) => {
 });
 
 withSandbox('a call that takes input says so when its stdin delivers none', (s) => {
-  s.call('start', { level: 'medium', mode: 'report', target: 't' });
+  s.call('start', { level: 'medium', target: 't' });
   const empty = s.call('report', '');
   assert.equal(empty.status, 2);
   assert.match(empty.agent, /^input error: stdin: no JSON read; .*redirect it from a file/);
@@ -2167,14 +2268,14 @@ withSandbox('a call that takes input says so when its stdin delivers none', (s) 
 });
 
 withSandbox('a rejected call leaves the run as it was', (s) => {
-  s.call('start', { level: 'medium', mode: 'report', target: 't' });
+  s.call('start', { level: 'medium', target: 't' });
   s.call('report', { spec: true, candidates: [LRU, { ...LRU, category: 'style' }] });
-  const out = s.call('report', { spec: true, verifiers: { count: 1, grouping: 'file' }, candidates: [LRU] });
+  const out = s.call('report', { spec: true, checks: 'baseline', failing: 0, candidates: [LRU] });
   assert.match(out.user, /^- \*\*F1\*\*/m);
 });
 
 withSandbox('a fault exits 1 with the error and the state file path', (s) => {
-  const start = s.call('start', { level: 'medium', mode: 'report', target: 't' });
+  const start = s.call('start', { level: 'medium', target: 't' });
   const file = /^state: (.+)$/m.exec(start.agent)?.[1] as string;
   fs.writeFileSync(file, 'corrupt');
   const out = s.call('report', { spec: true, candidates: [] });

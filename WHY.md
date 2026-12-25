@@ -132,24 +132,24 @@ Two further properties:
   both fixes, because the code may be the side that is right.
 - **Effort is a precision/recall dial**, stated as such: `inline` is one inline pass, `low` one
   finder and one verifier, `medium` favors precision, `high` favors recall and adds a gap-hunting
-  sweep. `--loop` converges until green — a certifying pass, then fix batch, project checks, delta
-  re-review — parking anything that needs you and working on, asking again at the end.
+  sweep. At any level the run converges until green — a certifying pass, then fix batch, project
+  checks, delta re-review — parking anything that needs you and working on, asking again at the end.
 
 ### The arbiter rules what is worth fixing
 
 Finders are built to raise every defect, and a verifier only settles whether one is true. Left
 there, a review that fixes what it finds grows the code with each pass. So one more agent, the
-arbiter, rules wherever fixes are applied: is this finding worth fixing *here*? It reads the target
-first, since a throwaway script and a payment path earn different bars, then weighs how likely and
-how costly the failure is against the lines and concepts the fix adds for every later reader. A true
+arbiter, rules on every one kept: is this finding worth fixing *here*? It reads the target first,
+since a throwaway script and a payment path earn different bars, then weighs how likely and how
+costly the failure is against the lines and concepts the fix adds for every later reader. A true
 defect whose fix costs more than its failure is declined, and listed for you to overrule. It also
 watches the run drift, and can have a fix that cost more than its finding shrunk or backed out.
 
 ### Auto-fix has a boundary
 
-`--fix` and `/ca-simplify` both respect a **mutation boundary**: the run's target plus the seams it
-needs, narrowed to any files you named. A fix that cannot stay inside is handed back rather than
-granted a wider scope, and the report says which fixes that cost you.
+`/ca-review` and `/ca-simplify` both respect a **mutation boundary**: the run's target plus the
+seams it needs, narrowed to any files you named. A fix that cannot stay inside is handed back rather
+than granted a wider scope, and the report says which fixes that cost you.
 
 Safety checks are never simplified away — and in agent-facing prose, a gate or a prohibition counts
 as one. Since this plugin is itself prose, both review paths carry a preservation contract for it:
@@ -207,7 +207,7 @@ one drifts. [AGENTS.md](AGENTS.md) lists them.
 ## What this is not
 
 - **Not autonomous by default.** There is no hands-off ship-to-PR mode. Every gate that matters
-  waits for you unless you delegate it, through `/ca-deputy` or `/ca-review --fsd`, and that
+  waits for you unless you delegate it, through `/ca-deputy` or `/ca-review --auto`, and that
   is a design choice, not a missing feature. If you want an autonomous outer loop, CE's is the
   better fit.
 - **Not a superset of its upstreams.** Roughly half of each upstream is deliberately not ported.

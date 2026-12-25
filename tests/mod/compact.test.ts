@@ -20,12 +20,11 @@ const feature = buildFeatureView(
 
 const gate: GateView = {
   level: 'high',
-  mode: 'loop',
   isAutonomous: false,
   target: 'the staged changes',
   phase: 'waiting',
   round: 2,
-  counts: { done: 3, skipped: 0, declined: 0, forYou: 2, queued: 0, open: 0, held: 0 },
+  counts: { done: 3, skipped: 0, declined: 0, forYou: 2, queued: 0, open: 0 },
   verdicts: { confirmed: 5, plausible: 0, unverified: 0, refuted: 1 },
   queue: [],
   forYou: [
@@ -81,9 +80,9 @@ test('a waiting gate run lists its arguments, round and parked findings', () => 
       LEAD,
       '- csv-export at /ca-review; .scratch/csv-export/spec.md,' +
         ' .scratch/csv-export/03-header-row.md',
-      '- /ca-review high --loop on the staged changes, round 2, waiting on the user for' +
+      '- /ca-review high on the staged changes, round 2, waiting on the user for' +
         ' F4 (an empty report exports no header row), F7 (the delimiter setting is ignored on' +
-        ' re-export); then /ca-review --loop',
+        ' re-export); then /ca-review',
       '- Deputy: advisor',
       ASK,
     ].join('\n'),
@@ -105,33 +104,34 @@ test('a feature alone: no stage, no ticket, no gate, no deputy reported or one d
   )
 })
 
-test('the gate line words each phase, the way on until a --loop run is green', () => {
+test('the gate line words each phase, the way on until the run is green', () => {
   const line = (over: Partial<GateView>) =>
     keepList(state({ gate: { ...gate, forYou: [], ...over } }))?.split('\n')[2]
   assert.equal(
     line({ phase: 'reviewing' }),
-    '- /ca-review high --loop on the staged changes, round 3, reviewing;' +
-      ' then /ca-review --loop',
+    '- /ca-review high on the staged changes, round 3, reviewing;' +
+      ' then /ca-review',
   )
   assert.equal(
     line({ phase: 'fixing' }),
-    '- /ca-review high --loop on the staged changes, round 2, fixing; then /ca-review --loop',
+    '- /ca-review high on the staged changes, round 2, fixing; then /ca-review',
   )
   assert.equal(
     line({ phase: 'green', isAutonomous: true }),
-    '- /ca-review high --fsd on the staged changes, round 2, green',
+    '- /ca-review high --auto on the staged changes, round 2, green',
   )
   assert.equal(
     line({ phase: 'stopped', stop: { condition: 'rounds', tripped: 'round 5 reached' } }),
-    '- /ca-review high --loop on the staged changes, round 2, stopped; then /ca-review --loop',
+    '- /ca-review high on the staged changes, round 2, stopped; then /ca-review',
   )
   assert.equal(
-    line({ mode: 'report', phase: 'done', round: 0 }),
-    '- /ca-review high on the staged changes, done',
+    line({ phase: 'reviewing', isAutonomous: true }),
+    '- /ca-review high --auto on the staged changes, round 3, reviewing; then /ca-review --auto',
   )
+  // A review ended without edits goes on from the user's words: the command would start another.
   assert.equal(
-    line({ mode: 'fix', phase: 'fixing', round: 0 }),
-    '- /ca-review high --fix on the staged changes, fixing',
+    line({ phase: 'done', round: 1 }),
+    '- /ca-review high on the staged changes, round 1, reported; then say "fix them"',
   )
 })
 

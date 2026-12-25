@@ -891,7 +891,6 @@ const GATE = '/tmp/cantrips-1000/ca-review/sid-1-0123456789ab.json'
 const SCRIPT = 'node "/plugins/cantrips/skills/ca-review/scripts/findings.ts"'
 const gateFinding = (id: number, over: Record<string, unknown> = {}) => ({
   id,
-  held: false,
   location: `a.ts:${id}`,
   summary: `summary ${id}`,
   category: 'correctness',
@@ -901,7 +900,6 @@ const gateFinding = (id: number, over: Record<string, unknown> = {}) => ({
 const gateState = (over: Record<string, unknown> = {}) =>
   JSON.stringify({
     level: 'medium',
-    mode: 'loop',
     target: 'the working tree against main',
     phase: 'reviewing',
     autonomous: false,
@@ -934,8 +932,8 @@ test('the gate section and the status line follow the state file', async ($, on)
   expect(store.get('session:sid-1')).toMatchObject({ gate: GATE })
   const pane = await $.ui.mount(PANE)
   expect((await pane.find({ type: 'Text', text: /reviewing/ }))?.text).toBe('● reviewing round 1')
-  expect((await pane.find({ type: 'Text', text: /--loop/ }))?.text).toBe(
-    ' medium · --loop · the working tree against main',
+  expect((await pane.find({ type: 'Text', text: /medium/ }))?.text).toBe(
+    ' medium · the working tree against main',
   )
   // Nothing found yet: no bar, no counts.
   expect(await pane.find({ type: 'Text', text: /━/ })).toBeUndefined()
@@ -999,13 +997,13 @@ test('the gate section and the status line follow the state file', async ($, on)
   const text = async (pattern: RegExp) => (await pane.find({ type: 'Text', text: pattern }))?.text
   expect(await text(/^Fixes/)).toBe("Fixes didn't hold for F1.")
   expect(await text(/^Settle/)).toBe("Settle what's for you, then")
-  expect(await text(/^\/ca-review/)).toBe('/ca-review --loop.')
+  expect(await text(/^\/ca-review/)).toBe('/ca-review.')
   expect((await pane.find({ type: 'Text', text: /for you$/ }))?.text).toBe(' ◆ 2 for you')
   expect((await pane.find({ type: 'Text', text: /^F1$/ }))).toBeDefined()
   expect((await pane.find({ type: 'Text', text: 'summary 3' }))).toBeDefined()
   expect(calls.statuses.at(-1)).toBe(
     "review gate stopped. Fixes didn't hold for F1. " +
-      "Settle what's for you, then /ca-review --loop.",
+      "Settle what's for you, then /ca-review.",
   )
   expect((await band.find({ key: 'chip' }))?.text).toBe('🪄 review · gate stopped')
 
@@ -1014,6 +1012,25 @@ test('the gate section and the status line follow the state file', async ($, on)
   files.set(GATE, gateState({ phase: 'reviewing', findings: fixed }))
   await gateCall($, shell, 'answers')
   expect(await pane.find({ type: 'Text', text: /Fixes didn't hold/ })).toBeUndefined()
+  expect(calls.statuses.at(-1)).toBeUndefined()
+  await band.unmount()
+  await pane.unmount()
+})
+
+test('a review ended without edits shows its findings open, and no bar or queue', async ($, on) => {
+  const { calls, files, shell } = world(on)
+  await start($)
+  await expand($, 'cantrips:ca-review', 'Gate it.')
+  const findings = [gateFinding(1), gateFinding(2)]
+  files.set(GATE, gateState({ phase: 'done', findings, queue: [1, 2], rounds: [{ n: 1 }] }))
+  await gateCall($, shell, 'start', `state: ${GATE}`)
+  const pane = await $.ui.mount(PANE)
+  expect((await pane.find({ type: 'Text', text: /reported/ }))?.text).toMatch(/reported$/)
+  expect(await pane.find({ type: 'Text', text: /open 2|2 open/ })).toBeDefined()
+  expect(await pane.find({ type: 'Text', text: /queued/ })).toBeUndefined()
+  expect(await pane.find({ type: 'Text', text: /━/ })).toBeUndefined()
+  const band = await $.ui.mount(BAND)
+  expect((await band.find({ key: 'chip' }))?.text).toBe('🪄 review · 2 open')
   expect(calls.statuses.at(-1)).toBeUndefined()
   await band.unmount()
   await pane.unmount()

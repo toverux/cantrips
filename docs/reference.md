@@ -131,26 +131,42 @@ code may be the side that is right.
 The picture shows `medium`, the default. At `high`, two more correctness finders join (language
 pitfalls, wrappers), and a sweep hunts what the first pass missed.
 
-- **Four effort levels.** `inline` is one diff pass by the session itself, no sub-agents (≤4
-  findings); `low` one finder over the angles the diff's shape calls for, then one verifier (≤4);
-  `medium` 4 correctness + 5 quality finders for **precision** (≤8); `high` 6 + 5 for **recall**,
-  then a gap-hunting sweep (≤15). The finders, the verifier and the arbiter are plugin agents.
-- **`--fix`** applies the surviving findings that fit inside the reviewed scope and names any it had
-  to hand back, among them a fix that would change what users see when no bug calls for it; a fix
-  to running code lands only once a test or command goes red on the unfixed code.
-- **`--loop`** implies `--fix` and converges instead of reporting once: a certifying pass, then fix
-  batch, project checks, delta re-review of what changed, repeat, until nothing is left to fix.
-  Anything needing you is printed the moment it is parked, with lettered options and a
-  recommendation, and the loop keeps fixing the rest; answer whenever you like (`F4: A, F13: B`).
-  The run ends on `GREEN:`, on `WAITING:` when only your answers stand between it and green, or on
-  `STOP:` when a guard hands you the wheel; answering picks the run back up. Under the sandbox's
-  filesystem isolation you resume each step yourself.
-- **`--fsd`**, full self-driving, implies `--loop`: every parked question of whether a fix is worth
-  it goes to the arbiter, a code-vs-spec mismatch takes the route the gate recommends, and only what
-  you alone can settle still waits on you, or goes to your deputy where one is engaged.
-- **The arbiter** rules once the verdicts are in, wherever fixes are applied, deciding whether each
-  finding is worth fixing _here_. Its ruling binds, and you can overrule it: a loop's closing lists
-  each confirmed bug or spec mismatch it declined, with its reason, and counts the rest.
+- **Four effort levels.** `inline` is one diff pass by the session itself, no sub-agents; `low` one
+  finder over the angles the diff's shape calls for, then one verifier; `medium` 4 correctness + 5
+  quality finders for **precision**; `high` 6 + 5 for **recall**, then a gap-hunting sweep. A level
+  also sizes the batches fixes land in: up to 4 findings, 4, 8 and 15. The finders, the verifier and
+  the arbiter are plugin agents.
+- **It fixes until nothing is left.** One full pass, then fix a batch, run the project's checks,
+  re-review what changed, and repeat. A fix stays inside the reviewed scope. Whatever needs you is
+  printed the moment it is parked, with lettered options and a recommendation, and the run keeps
+  fixing the rest; answer whenever you like (`F4: A, F13: B`). Under the sandbox's filesystem
+  isolation you resume each step yourself.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="art/modes-dark.png">
+    <img src="art/modes-light.png" width="800"
+      alt="What a review does by default, and with --auto. Both runs find, fix and re-review until nothing is left, and in both the arbiter rules which findings are worth fixing. Who answers when a fix cannot be proven, or costs more than it looked: you by default, the arbiter with --auto. When code and spec disagree: you, or the recommended side. When a fourth re-review still finds something new: the run stops for you, or keeps going. When only you can settle it: you, and still you. By default the run usually ends GREEN, or WAITING on your answers; with --auto, GREEN, or WAITING on what is yours alone.">
+  </picture>
+</p>
+
+- **`--auto`** means "don't wait for me", and the picture shows who answers instead. What you alone
+  can settle, such as a fix outside the reviewed scope or one that changes what users see, still
+  waits on you, or goes to your deputy where one is engaged.
+- **A review without edits.** Say so in plain words ("report only") and the run stops after its
+  first list of findings, on a `REVIEWED:` line, the tree untouched. "Fix them" goes on from there
+  with no second full review.
+- **What a fix proves.** A fix to running code that answers a bug or a spec mismatch lands only once
+  a test or a command goes red on the unfixed code. Where nothing can show the failure, the run asks
+  whether to apply the fix unproven or leave it, and the ending names each unproven fix with what
+  blocked the proof.
+- **The ending.** `GREEN:` when nothing is left, `WAITING:` when only your answers stand between it
+  and green, `STOP:` when a guard hands you the wheel; answering picks the run back up. `GREEN` and
+  `WAITING` say how the project's checks stand (they pass, some fail as before the run, or there are
+  none), and every ending counts the bugs and spec mismatches left unfixed.
+- **The arbiter** rules once the verdicts are in, deciding whether each finding is worth fixing
+  _here_. Its ruling binds, and you can overrule it: the closing lists each confirmed bug or spec
+  mismatch it declined, with its reason, and counts the rest.
 
 A closing whose next step is `/ca-review` recommends compacting the conversation first: a full pass
 rarely fits one context window, and only you can see how full yours is.
@@ -352,7 +368,7 @@ unresolved.
 
 <p align="center">
   <img src="loop-panel.png" width="520"
-    alt="The loop panel: the stage rail with review lit, the feature's ticket board, a --loop gate run with two findings parked for you, the finders at work and the deputy advising.">
+    alt="The loop panel: the stage rail with review lit, the feature's ticket board, a /ca-review run with two findings parked for you, the finders at work and the deputy advising.">
 </p>
 
 On Claude Code the pane opens on its own when a session starts in a repository that runs the loop

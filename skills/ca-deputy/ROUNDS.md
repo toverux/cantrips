@@ -40,12 +40,12 @@ Print the reply verbatim in a fenced code block, its fence longer than any backt
 - `Qn — <answer>` is the answer, as the user's would have been.
 - `Qn — your call` is resolved with your own recommendation.
 - `Changed: Qk — <new answer>, <why>` replaces the earlier answer; carry the change into whatever was built on it.
-- `Qn — CEO: <recommendation>` is a hand-back: stop at once — nothing else of the round or the skill proceeds — notify the user where the harness has a tool for it, and put that one question to the user in the skill's own format, labelled as the deputy's hand-back with the deputy's recommendation attached, ending the message there; inside a `--loop` run it parks as a `user` item instead and the loop works on.
+- `Qn — CEO: <recommendation>` is a hand-back: stop at once — nothing else of the round or the skill proceeds — notify the user where the harness has a tool for it, and put that one question to the user in the skill's own format, labelled as the deputy's hand-back with the deputy's recommendation attached, ending the message there; inside a `/ca-review` run it parks as a `user` item instead and the loop works on.
   Once the user answers, the rest proceeds.
 
 In advisor mode the user gives every final answer: print the deputy's reply as above, then each question in the skill's format with one answer in its recommendation slot, so a bare "yes" accepts what stands on screen, the question's closing line worded for that answer, and wait for the user before taking any of it, notified where the harness has a tool for it.
 The slot holds the deputy's answer to that question verbatim; a `your call` line, or an agreement that states no answer, puts the session's recommendation there instead, which otherwise travels to the deputy and is never rendered.
-Advisor mode changes who gives the final answer and not what `--loop` or `--fsd` waits on: under `--fsd` the deputy's reply still reaches `answers`, as in deciding mode.
+Advisor mode changes who gives the final answer and not what a `/ca-review` run waits on: under `--auto` the deputy's reply still reaches `answers`, as in deciding mode.
 
 ## An interview's end
 

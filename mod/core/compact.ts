@@ -3,7 +3,7 @@
 
 import type { FeatureView, GateView, LoopState } from '../types'
 import { SCRATCH, SPEC_FILE } from './feature.ts'
-import { GATE_COMMAND, modeFlag, resumeCommand } from './gate.ts'
+import { GATE_COMMAND, flags, resumeCommand } from './gate.ts'
 import { stageCommand } from './loop.ts'
 
 const LEAD =
@@ -37,16 +37,27 @@ function featureLines(state: LoopState, feature: FeatureView): string[] {
 
 /** The run: its command, target, round, phase and parked findings, then the way on. */
 function gateLine(gate: GateView): string {
-  const command = [GATE_COMMAND, gate.level, modeFlag(gate)].filter(part => part !== null)
-  const parts = [`${command.join(' ')} on ${gate.target}`]
+  const command = [GATE_COMMAND, gate.level, ...flags(gate)].join(' ')
   // While reviewing, the round under way, as the pane's headline counts it.
-  if (gate.mode === 'loop') parts.push(`round ${gate.round + (gate.phase === 'reviewing' ? 1 : 0)}`)
+  const round = `round ${gate.round + (gate.phase === 'reviewing' ? 1 : 0)}`
+  const parts = [`${command} on ${gate.target}`, round]
   const parked = gate.forYou.map(one => `F${one.id} (${one.summary})`).join(', ')
   if (gate.phase === 'waiting') parts.push(`waiting on the user${parked ? ` for ${parked}` : ''}`)
-  else parts.push(parked ? `${gate.phase}, parked for the user: ${parked}` : gate.phase)
-  // A --loop start continues any run short of green where it stands.
-  const isOn = gate.mode === 'loop' && gate.phase !== 'green'
-  return `${parts.join(', ')}${isOn ? `; then ${resumeCommand(gate)}` : ''}`
+  else {
+    const phase = gate.phase === 'done' ? 'reported' : gate.phase
+    parts.push(parked ? `${phase}, parked for the user: ${parked}` : phase)
+  }
+  const on = wayOn(gate)
+  return `${parts.join(', ')}${on === null ? '' : `; then ${on}`}`
+}
+
+/**
+ * What continues the run: a start picks up any run short of green where it stands, but for a
+ * review that ended without edits, over which it begins another. Null once green.
+ */
+function wayOn(gate: GateView): string | null {
+  if (gate.phase === 'green') return null
+  return gate.phase === 'done' ? 'say "fix them"' : resumeCommand(gate)
 }
 
 /** The keep list after the instructions typed with the compaction, or alone. */

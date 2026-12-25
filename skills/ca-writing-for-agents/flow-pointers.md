@@ -10,7 +10,7 @@ A closing reads in this order: its trigger ("Spec published →"), "close with a
 - One step stays a sentence.
 - Several steps are declared a **chain** — rendered in order — or a **choice** — rendering the step whose condition holds — then listed one bullet per step.
 
-`/ca-review`'s two closings stay sentences: `LOOP.md` for its sixty-line budget, `SKILL.md` because its first step names no skill.
+`/ca-review`'s closing stays a sentence, for its skill file's length budget.
 
 Each step names its target by this repo's bare name, adds `(user-invoked)` when the target is a user-invoked skill — a mark for the agent, which hands that invocation to the user instead of making a Skill call the harness rejects, and never prints it — and carries what decides it: the condition, the argument rule or the session hint, where there is one.
 A step taken in a fresh session gives its command whole, the spec or ticket by its full path or reference.

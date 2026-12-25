@@ -148,7 +148,7 @@ Required before declaring done:
 
 Bug fixed → close with a flow pointer (the message's final paragraph, a blockquote in full italics opening `Next:` — or `Next steps:` over one bullet per pointer — each pointer naming its skill the way this skill was itself invoked, same prefix and namespace, its `(user-invoked)` mark left out, and ending in a one-clause rationale after an em dash), a **chain** rendered whole and in order, all in this session:
 
-- `/ca-review <level>` (user-invoked) the fix — suggest `low` for a trivial or mechanical diff, `high` for a large, cross-cutting, or risky one, `medium` otherwise; nothing follows the level: the gate reviews every uncommitted change, in the mode the user picks.
+- `/ca-review <level>` (user-invoked) the fix — suggest `low` for a trivial or mechanical diff, `high` for a large, cross-cutting, or risky one, `medium` otherwise; nothing follows the level: the gate reviews every uncommitted change, and any flag is the user's to add.
 - `/ca-commit` (user-invoked), stating the winning hypothesis in the commit message — its opening `/ca-compound` scan is where the root cause, the gotchas, and what didn't work become a durable learning, a `docs/solutions/` entry where that store is enabled.
 
 Where the first rendered step that names a skill is `/ca-review`, precede the blockquote with a paragraph of its own recommending that the user compact the conversation first.

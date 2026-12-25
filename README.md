@@ -55,9 +55,9 @@ codex plugin add cantrips@cantrips
 It runs with no configuration, and needs `node` 22.18 or later. `/ca-setup-loop`, once per repo,
 turns on what persists: the memory, the roadmap and the GitHub mirror.
 
-To try it, run `/ca-review low --fsd` on your uncommitted changes. `--fsd`, for full self-driving,
-fixes what is worth fixing, re-reviews its own fixes, and repeats until nothing is left. It asks you
-only what you alone can settle.
+To try it, run `/ca-review low --auto` on your uncommitted changes. It fixes what is worth fixing,
+re-reviews its own fixes, and repeats until nothing is left. `--auto` means "don't wait for me": it
+asks you only what you alone can settle.
 
 cantrips replaces Matt Pocock's skills plugin and Compound Engineering. Uninstall them first, or
 both sides answer the same requests. [Migrating](docs/reference.md#migrating-from-the-upstreams)
@@ -88,7 +88,7 @@ Each command ends by naming the next.
 | `/ca-grilling <your idea>` | It questions your plan, and looks up the facts itself.   |
 | `/ca-spec`                 | It writes your decisions down as a spec.                 |
 | `/ca-implement`            | It builds the spec, test first where you agreed to test. |
-| `/ca-review`               | Nine agents hunt problems. Others verify each finding.   |
+| `/ca-review`               | It finds problems, checks each, fixes what is worth it.  |
 | `/ca-commit`               | It proposes what to remember, then writes the commit.    |
 
 Questions come in rounds, each with a recommended answer. Here are two, for a made-up feature:
@@ -102,7 +102,7 @@ The loop shrinks and grows with the work:
 
 | The work                   | The path                                                                |
 | -------------------------- | ----------------------------------------------------------------------- |
-| A small fix                | Ask for the fix, then `/ca-review low --fsd` and `/ca-commit`.          |
+| A small fix                | Ask for the fix, then `/ca-review low --auto` and `/ca-commit`.         |
 | A feature                  | The five commands above. Skip `/ca-spec` when the change is small.      |
 | A part worth landing alone | Add `/ca-tickets` after the spec, then `/ca-implement` once per ticket. |
 | A bug                      | Start with `/ca-diagnosing-bugs`. It builds a repro before it guesses.  |
@@ -127,17 +127,29 @@ developer who will maintain this code for years. It declines a true defect whose
 its failure, and you can overrule it. This is what keeps a hands-off review from over-engineering
 your code.
 
-With `--fsd`, the run fixes what the arbiter kept. Round 1 reviews the whole change, round 2 only
-the fixes:
+The run fixes what the arbiter kept, and re-reviews its own fixes. A question it cannot settle is
+set aside for you, with options and a recommendation, while it works on. With `--auto`, it stops
+waiting for you:
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/art/modes-dark.png">
+    <img src="docs/art/modes-light.png" width="800"
+      alt="What a review does by default, and with --auto. Both runs find, fix and re-review until nothing is left, and in both the arbiter rules which findings are worth fixing. Who answers when a fix cannot be proven, or costs more than it looked: you by default, the arbiter with --auto. When code and spec disagree: you, or the recommended side. When a fourth re-review still finds something new: the run stops for you, or keeps going. When only you can settle it: you, and still you. By default the run usually ends GREEN, or WAITING on your answers; with --auto, GREEN, or WAITING on what is yours alone.">
+  </picture>
+</p>
+
+Here is a hands-off run. Round 1 reviews the whole change, round 2 only the fixes:
 
 <p align="center">
   <img src="docs/art/report.png" width="720"
-    alt="A terminal. The user types /ca-review low --fsd. Round 1, certifying, low: 3 found, 3 new, 1 declined, checks at baseline. The arbiter writes: two real bugs, both small to fix; the duplicated parser stays, merging it is a refactor of its own. F1, correctness, src/limiter.ts:42: the window resets on every request, so the limit never trips; a client sending 1000 requests a second is never limited. F2, correctness, unconfirmed, src/limiter.ts:51: two requests arriving together can both take the last slot; a burst goes over the limit by a few requests. Round 2, a delta over F1 and F2, low: 0 found. The arbiter writes: settled, both fixes hold. Then: GREEN, nothing left to fix or re-review, checks at baseline. 1 declined, ask for it. 1 certifying pass, 1 delta round, fixed 2 correctness.">
+    alt="A terminal. The user types /ca-review low --auto. Round 1, certifying, low: 3 found, 3 new, 1 declined, checks pass. The arbiter writes: two real bugs, both small to fix; the duplicated parser stays, merging it is a refactor of its own. F1, correctness, src/limiter.ts:42: the window resets on every request, so the limit never trips; a client sending 1000 requests a second is never limited. F2, correctness, unconfirmed, src/limiter.ts:51: two requests arriving together can both take the last slot; a burst goes over the limit by a few requests. Round 2, a delta over F1 and F2, low: 0 found, checks pass. The arbiter writes: settled, both fixes hold. Then: GREEN, nothing left to fix or re-review, checks pass. 1 declined, ask for it. 1 certifying pass, 1 delta round, fixed 2 correctness.">
 </p>
 
 A review spends tokens, so its size is yours to set: `low` runs one finder, `medium`, the default,
 nine, and `high` eleven, then a sweep. The finder and verifier design follows Claude Code's built-in
-reviewer. [Levels and flags](docs/reference.md#ca-review).
+reviewer. To get the findings and an untouched tree, ask for no edits in plain words.
+[More on the review](docs/reference.md#ca-review).
 
 ### Every project where you left it
 

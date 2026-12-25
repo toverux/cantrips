@@ -39,7 +39,6 @@ function isIds(value: unknown): value is number[] {
 
 type Finding = {
   id: number
-  held: boolean
   verdict: 'confirmed' | 'plausible' | 'unverified'
   summary: string
   outcome: string | null
@@ -50,14 +49,13 @@ type Finding = {
 
 /** A finding as far as the pane reads it; null where it lacks such a field. */
 function readFinding(raw: unknown): Finding | null {
-  if (!isObject(raw) || typeof raw.id !== 'number' || typeof raw.held !== 'boolean') return null
+  if (!isObject(raw) || typeof raw.id !== 'number') return null
   if (typeof raw.summary !== 'string') return null
   const verdict = raw.verdict === null ? 'unverified' : VERDICTS.find(one => one === raw.verdict)
   if (verdict === undefined) return null
   if (raw.with !== undefined && !isIds(raw.with)) return null
   return {
     id: raw.id,
-    held: raw.held,
     verdict,
     summary: raw.summary,
     outcome: typeof raw.outcome === 'string' ? raw.outcome : null,
@@ -69,7 +67,7 @@ function readFinding(raw: unknown): Finding | null {
 
 /**
  * The parked findings that wait, a reverted batch's members riding under its item: the user's, and
- * under `--fsd` the questions of worth the arbiter rules until a stop hands them back.
+ * under `--auto` the questions of worth the arbiter rules until a stop hands them back.
  */
 function openParked(
   findings: readonly Finding[],
@@ -98,13 +96,11 @@ function countFindings(
     forYou: parked.forYou.length,
     queued: 0,
     open: parked.forArbiter.length,
-    held: 0,
   }
   for (const one of findings) {
     if (one.outcome !== null && DONE.includes(one.outcome)) counts.done++
     else if (one.outcome === 'skipped') counts[one.isDeclined ? 'declined' : 'skipped']++
     else if (one.outcome === 'parked') continue
-    else if (one.held) counts.held++
     else if (queued.has(one.id)) counts.queued++
     else counts.open++
   }
@@ -132,14 +128,14 @@ export function parseGate(text: string): GateView | null {
     return null
   }
   if (!isObject(raw)) return null
-  const { level, mode, target, phase, autonomous, findings, refuted, queue, rounds } = raw
-  if (typeof level !== 'string' || typeof mode !== 'string' || typeof target !== 'string') {
-    return null
-  }
+  const { level, target, phase, autonomous, findings, refuted, rounds } = raw
+  if (typeof level !== 'string' || typeof target !== 'string') return null
   const known = PHASES.find(one => one === phase)
   if (known === undefined || typeof autonomous !== 'boolean') return null
   if (!Array.isArray(findings) || !Array.isArray(refuted) || !Array.isArray(rounds)) return null
-  if (!isIds(queue)) return null
+  if (!isIds(raw.queue)) return null
+  // A review that ended without edits holds a queue nobody has asked it to work on.
+  const queue = known === 'done' ? [] : raw.queue
   const stop = readStop(raw.stop)
   if (stop === undefined) return null
   const all: Finding[] = []
@@ -152,7 +148,6 @@ export function parseGate(text: string): GateView | null {
   const count = (verdict: Finding['verdict']) => all.filter(one => one.verdict === verdict).length
   return {
     level,
-    mode,
     isAutonomous: autonomous,
     target,
     phase: known,
@@ -170,13 +165,12 @@ export function parseGate(text: string): GateView | null {
   }
 }
 
-/** The section's first words: what the run does, and its round under `--loop`. */
+/** The section's first words: what the run does, and its round. */
 export function headline(gate: GateView): string {
-  const isLoop = gate.mode === 'loop'
-  const round = isLoop ? ` · round ${gate.round}` : ''
+  const round = ` · round ${gate.round}`
   switch (gate.phase) {
     case 'reviewing':
-      return isLoop ? `reviewing round ${gate.round + 1}` : 'reviewing'
+      return `reviewing round ${gate.round + 1}`
     case 'fixing':
       return `fixing${round}`
     case 'waiting':
@@ -186,18 +180,18 @@ export function headline(gate: GateView): string {
     case 'stopped':
       return `stopped${round}`
     case 'done':
-      return gate.mode === 'fix' && gate.counts.done > 0 ? 'fixed' : 'reported'
+      return 'reported'
   }
 }
 
-/** The run's level, the flag it was given, where it was given one, and its target. */
+/** The run's level, `--auto` where it is hands off, and its target. */
 export function metaLine(gate: GateView): string {
-  return [gate.level, modeFlag(gate), gate.target].filter(part => part !== null).join(' · ')
+  return [gate.level, ...flags(gate), gate.target].join(' · ')
 }
 
-/** The flag the run was launched with; null for a report. */
-export function modeFlag(gate: GateView): string | null {
-  return gate.mode === 'loop' ? loopFlag(gate) : gate.mode === 'fix' ? '--fix' : null
+/** The flag of a hands-off run, or none. */
+export function flags(gate: GateView): string[] {
+  return gate.isAutonomous ? ['--auto'] : []
 }
 
 /** The verdicts as counts, a zero left out, each kept whole where the line wraps. */
@@ -217,7 +211,7 @@ export type BarKind = 'done' | 'skipped' | 'forYou' | 'queued' | 'open' | 'decli
 /**
  * The bar's segments over `width` cells, in proportion to the counts, done first and the arbiter's
  * declines last, past what the run still works on: a state with any finding keeps a cell, the
- * cells it costs taken from the widest segments. Held findings stay off the bar.
+ * cells it costs taken from the widest segments.
  */
 export function barCells(counts: GateCounts, width: number): { kind: BarKind; cells: number }[] {
   const shares: [BarKind, number][] = [
@@ -274,14 +268,9 @@ export function stopText(gate: GateView): string | null {
 /** The command that runs the gate. */
 export const GATE_COMMAND = '/ca-review'
 
-/** The flag a `--loop` run was given: `--fsd` where the user handed it over. */
-function loopFlag(gate: GateView): string {
-  return gate.isAutonomous ? '--fsd' : '--loop'
-}
-
-/** The command that continues a --loop run short of green. */
+/** The command that continues a run short of green. */
 export function resumeCommand(gate: GateView): string {
-  return `${GATE_COMMAND} ${loopFlag(gate)}`
+  return [GATE_COMMAND, ...flags(gate)].join(' ')
 }
 
 /** The words that lead a stopped run's way out up to its command. */

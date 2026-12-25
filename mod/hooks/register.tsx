@@ -549,8 +549,8 @@ function gateSection(
 ) {
   // The gate's rows sit one column in, inside the pane's right padding.
   const width = Math.max(10, bodyColumns - 2)
-  // A report-only run fixes nothing, so its bar would never move.
-  const bar = gate.mode === 'report' ? [] : barCells(gate.counts, width)
+  // A review that ended without edits fixes nothing, so its bar would never move.
+  const bar = gate.phase === 'done' ? [] : barCells(gate.counts, width)
   const stop = stopText(gate)
   const verdicts = verdictParts(gate)
   const queued = `${gate.counts.queued} queued`
@@ -634,7 +634,6 @@ function gateSection(
       )}
       <Box paddingLeft={1} flexWrap="wrap" columnGap={2}>
         {countTokens(Text, [['⊘', gate.counts.declined, 'declined', 'declined']])}
-        {gate.counts.held > 0 && <Text dimColor>+{gate.counts.held} held</Text>}
       </Box>
       {verdicts.length > 0 && (
         <Box paddingLeft={1} flexWrap="wrap" columnGap={2}>

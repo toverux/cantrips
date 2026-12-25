@@ -26,7 +26,6 @@ const PATH = '/tmp/cantrips-1000/ca-review/sid-1-0123456789ab.json'
 
 const finding = (id: number, over: Record<string, unknown> = {}) => ({
   id,
-  held: false,
   location: `a.ts:${id}`,
   also: [],
   summary: `summary ${id}`,
@@ -36,11 +35,10 @@ const finding = (id: number, over: Record<string, unknown> = {}) => ({
   ...over,
 })
 
-// A --loop run in its third round: a batch in flight, fixes landed, a skip, a decline, two parked
+// A run in its third round: a batch in flight, fixes landed, a skip, a decline, two parked
 // as one reverted batch and one parked alone.
 const state = (over: Record<string, unknown> = {}) => ({
   level: 'medium',
-  mode: 'loop',
   target: 'the working tree against main',
   phase: 'fixing',
   findings: [
@@ -105,7 +103,6 @@ test('statePath answers null for an output without the line', () => {
 test('parseGate reads the run as the script recorded it', () => {
   const gate = view()
   assert.equal(gate.level, 'medium')
-  assert.equal(gate.mode, 'loop')
   assert.equal(gate.isAutonomous, false)
   assert.equal(gate.target, 'the working tree against main')
   assert.equal(gate.phase, 'fixing')
@@ -123,25 +120,11 @@ test('parseGate counts each finding once by where it stands', () => {
     forYou: 2,
     queued: 2,
     open: 0,
-    held: 0,
   })
   assert.deepEqual(view().verdicts, { confirmed: 6, plausible: 2, unverified: 1, refuted: 1 })
-  const report = view({
-    mode: 'report',
-    phase: 'done',
-    findings: [finding(1), finding(2), finding(3, { held: true })],
-    queue: [],
-    rounds: [],
-  })
-  assert.deepEqual(report.counts, {
-    done: 0,
-    skipped: 0,
-    declined: 0,
-    forYou: 0,
-    queued: 0,
-    open: 2,
-    held: 1,
-  })
+  // A review ended without edits: its findings wait in the queue until the user asks to go on.
+  const reported = view({ phase: 'done', findings: [finding(1), finding(2)], queue: [1, 2] })
+  assert.deepEqual([reported.counts.open, reported.counts.queued, reported.queue], [2, 0, []])
 })
 
 test('parseGate lists what waits on the user with its summary', () => {
@@ -151,7 +134,7 @@ test('parseGate lists what waits on the user with its summary', () => {
   ])
 })
 
-test('parseGate leaves to the arbiter what --fsd puts to it, until a stop hands it back', () => {
+test('parseGate leaves to the arbiter what --auto puts to it, until a stop hands it back', () => {
   const findings = [
     finding(1, { outcome: 'parked', kind: 'worth' }),
     finding(2, { outcome: 'parked', kind: 'user' }),
@@ -169,7 +152,7 @@ test('parseGate leaves to the arbiter what --fsd puts to it, until a stop hands 
 test('parseGate answers null where a field the pane reads is missing or malformed', () => {
   assert.equal(parseGate('not json'), null)
   assert.equal(parseGate('null'), null)
-  const fields = ['level', 'mode', 'target', 'phase', 'findings', 'refuted', 'queue', 'rounds']
+  const fields = ['level', 'target', 'phase', 'findings', 'refuted', 'queue', 'rounds']
   for (const field of [...fields, 'stop', 'autonomous']) {
     const held: Record<string, unknown> = state()
     delete held[field]
@@ -193,24 +176,14 @@ test('headline words the phase and the round', () => {
   assert.equal(headline(view({ phase: 'waiting' })), 'waiting on you · round 3')
   assert.equal(headline(view({ phase: 'green' })), 'green · 3 rounds')
   assert.equal(headline(view({ phase: 'stopped' })), 'stopped · round 3')
-  assert.equal(headline(view({ mode: 'report', phase: 'reviewing', rounds: [] })), 'reviewing')
-  assert.equal(headline(view({ mode: 'report', phase: 'done', rounds: [] })), 'reported')
-  assert.equal(headline(view({ mode: 'fix', phase: 'done', rounds: [] })), 'fixed')
-  // A --fix run that fixed nothing only reported.
-  const unfixed = { mode: 'fix', phase: 'done', rounds: [], queue: [] }
-  const skipped = [finding(1, { outcome: 'skipped' })]
-  assert.equal(headline(view({ ...unfixed, findings: skipped })), 'reported')
-  assert.equal(headline(view({ ...unfixed, findings: [] })), 'reported')
-  assert.equal(headline(view({ mode: 'fix', phase: 'fixing', rounds: [] })), 'fixing')
+  // A review that ended without edits, which is no longer fixing.
+  assert.equal(headline(view({ phase: 'done', rounds: [{ n: 1 }] })), 'reported')
 })
 
-test('metaLine names the level, the argument and the target', () => {
+test('metaLine names the level, --auto where the run is hands off, and the target', () => {
   const target = 'the working tree against main'
-  assert.equal(metaLine(view()), `medium · --loop · ${target}`)
-  assert.equal(metaLine(view({ autonomous: true })), `medium · --fsd · ${target}`)
-  assert.equal(metaLine(view({ mode: 'fix' })), `medium · --fix · ${target}`)
-  // A run given no flag shows none.
-  assert.equal(metaLine(view({ mode: 'report' })), `medium · ${target}`)
+  assert.equal(metaLine(view()), `medium · ${target}`)
+  assert.equal(metaLine(view({ autonomous: true })), `medium · --auto · ${target}`)
 })
 
 test('verdictParts words the verdicts, a zero left out', () => {
@@ -269,11 +242,12 @@ test('stopText words each condition the script trips, and a new one as given', (
   assert.equal(stopText(view()), null)
 })
 
-test('wayOut names the argument that continues the run', () => {
-  assert.equal(resumeCommand(view({ autonomous: true })), '/ca-review --fsd')
-  assert.equal(wayOut(view()), "Settle what's for you, then /ca-review --loop.")
+test('wayOut names the command that continues the run', () => {
+  assert.equal(resumeCommand(view()), '/ca-review')
+  assert.equal(resumeCommand(view({ autonomous: true })), '/ca-review --auto')
+  assert.equal(wayOut(view()), "Settle what's for you, then /ca-review.")
   const handsOff = view({ autonomous: true })
-  assert.equal(wayOut(handsOff), "Settle what's for you, then /ca-review --fsd.")
+  assert.equal(wayOut(handsOff), "Settle what's for you, then /ca-review --auto.")
 })
 
 test('gateStatus speaks once the run stopped or waits on the user, and is clear otherwise', () => {
@@ -281,7 +255,7 @@ test('gateStatus speaks once the run stopped or waits on the user, and is clear 
   assert.equal(
     gateStatus(view({ phase: 'stopped', stop, stopped: true })),
     "review gate stopped. Fixes didn't hold for F41, F44. " +
-      "Settle what's for you, then /ca-review --loop.",
+      "Settle what's for you, then /ca-review.",
   )
   // A stop tripped in a run still at work may lapse before it closes.
   assert.equal(gateStatus(view({ stop })), undefined)
@@ -301,7 +275,7 @@ test('gateChip carries the one fact that matters most', () => {
   assert.equal(gateChip(view()), '2 for you')
   assert.equal(gateChip(view({ findings: [finding(7), finding(8)] })), '2 queued')
   assert.equal(gateChip(view({ phase: 'green', findings: [], queue: [] })), 'gate green')
-  const report = view({ mode: 'report', phase: 'done', findings: [finding(1)], queue: [] })
+  const report = view({ phase: 'done', findings: [finding(1)], queue: [1] })
   assert.equal(gateChip(report), '1 open')
   assert.equal(gateChip(view({ phase: 'reviewing', findings: [], queue: [] })), null)
 })
