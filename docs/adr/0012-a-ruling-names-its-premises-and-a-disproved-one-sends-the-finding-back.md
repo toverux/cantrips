@@ -1,6 +1,6 @@
 ---
 date: 2026-10-05
-status: accepted
+status: superseded by 0016
 ---
 
 # A ruling names its premises, and a disproved one sends the finding back

@@ -24,8 +24,8 @@ ADR 0004 holds `LOOP.md` to sixty lines, which left the arbiter little room ther
 
 `/review-gate` gains an arbiter: one independent sub-agent on the harness's most capable model, holding the view of a long-term maintainer, whose `fix` or `decline` ruling on each finding binds.
 A declined finding is `skipped` with the arbiter's reason in the disposition ledger, whatever its category or verdict, and the user is never asked; the opinion beside each ruling — the smallest fix that would do, a reframe answering several findings — is advisory.
-It runs under `--loop` and one-shot `--fix`, at every level, in parallel with the verifiers and from the first round, and the session itself runs it at `inline`.
-Under `--loop` it is one agent for the whole run, messaged each round with the findings, the target's measured growth and the last round's verdicts, and it may raise one finding per applied fix to shrink it or back it out.
+It runs under `--loop` and one-shot `--fix`, at every level, once per gate call with the verdicts in hand and from the first round, and the session itself runs it at `inline`.
+Under `--loop` it is one agent for the whole run, messaged each round with the findings and their verdicts, the target's measured growth and the last round's outcomes, and it may raise one finding per applied fix to shrink it or back it out.
 
 What settled it is that over-engineering in a loop is cumulative, so only an observer with memory across rounds can see it, and that an opinion the loop may route around changes nothing.
 Persistence was chosen over a fresh judge per round once both harnesses proved able to message a spawned sub-agent, verified on 2026-09-19.
@@ -49,3 +49,5 @@ The lifecycle is worded without naming a tool — close the arbiter when the run
 2026-10-01: ADR 0010 extended the arbiter to every level, and the Decision's level clause and the cost line in Consequences were edited in place, under the same exception.
 
 2026-10-15: the arbiter's dispatch no longer carries the "Model selection" paragraph; its model is pinned as an alias in its definition's frontmatter, [`agents/arbiter.md`](../../agents/arbiter.md), which AGENTS.md rule 5 permits while a body still names no class.
+
+2026-12-25: ADR 0016 moved the arbiter after the verifiers, and the Decision's two clauses on when it runs and what each round's message carries were edited in place, under the same exception.

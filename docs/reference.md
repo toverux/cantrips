@@ -143,9 +143,9 @@ pitfalls, wrappers), and a sweep hunts what the first pass missed.
 - **`--fsd`**, full self-driving, implies `--loop`: every parked question of whether a fix is worth
   it goes to the arbiter, a code-vs-spec mismatch takes the route the gate recommends, and only what
   you alone can settle still waits on you, or goes to your deputy where one is engaged.
-- **The arbiter** rules beside the verifiers wherever fixes are applied, deciding whether each
-  finding is worth fixing _here_; its ruling binds, and a declined finding is listed for you to
-  overrule.
+- **The arbiter** rules once the verdicts are in, wherever fixes are applied, deciding whether each
+  finding is worth fixing _here_. Its ruling binds, and you can overrule it: a loop's closing lists
+  each confirmed bug or spec mismatch it declined, with its reason, and counts the rest.
 
 A closing whose next step is `/ca-review` recommends compacting the conversation first: a full pass
 rarely fits one context window, and only you can see how full yours is.

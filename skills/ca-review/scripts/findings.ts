@@ -239,20 +239,12 @@ function arbiterRulings(arbiter: Json): Map<number, Ruling> {
   return rulings;
 }
 
-// A candidate takes the ruling its index was given, and a merged entry the one ruling all of its indices share.
-// An index the arbiter left unruled counts as a fix, and its entry stays unjudged.
+// A candidate takes the ruling its index was given; one the arbiter left unruled counts as a fix, unjudged.
 function rulingOf(c: Json, rulings: Map<number, Ruling>, where: string): Partial<Ruling> {
-  const indices: unknown[] = c.index === undefined ? [] : Array.isArray(c.index) ? c.index : [c.index];
-  if (!indices.every((index): index is number => Number.isInteger(index))) {
-    throw new InputError(`${where}.index: expected an integer, or an array of them on a merged entry`);
-  }
-  const given = indices.map((index) => rulings.get(index));
-  if (new Set(given.map((ruling) => ruling?.ruling ?? 'fix')).size > 1) {
-    throw new InputError(
-      `${where}.index: the arbiter's rulings on ${indices.join(', ')} differ: resend its findings as separate entries`,
-    );
-  }
-  return given.includes(undefined) ? {} : (given[0] ?? {});
+  const { index } = c;
+  if (index === undefined) return {};
+  if (typeof index !== 'number' || !Number.isInteger(index)) throw new InputError(`${where}.index: expected an integer`);
+  return rulings.get(index) ?? {};
 }
 
 // ── state ──────────────────────────────────────────────────────────────────────────────────────
@@ -648,6 +640,7 @@ function report(file: string, input: Json): Result {
 
   const fresh: Finding[] = [];
   const refound: Finding[] = [];
+  const reruled: Finding[] = [];
   let settledInline = 0;
   list(input, 'candidates', 'input').forEach((raw, i) => {
     const where = `input.candidates[${i}]`;
@@ -666,19 +659,23 @@ function report(file: string, input: Json): Result {
       return;
     }
     const { ruling, opinion } = rulingOf(c, rulings, where);
+    // The arbiter's earlier decline of this finding, which the new ruling replaces under the finding's own ID.
+    let declinedBefore: Finding | undefined;
     if (c.same_as !== undefined) {
       if (!loop) throw new InputError(`${where}.same_as: only a --loop run tags re-finds`);
       const earlier = findingId(state, c.same_as, `${where}.same_as`);
-      // A re-find the arbiter declines is not the finding back: it neither retries nor stops the run, and is
-      // recorded as a declined finding of its own, so finders omit it from then on.
-      if (ruling !== 'decline') {
+      if (arbiterSkipped(earlier)) {
+        declinedBefore = earlier;
+      } else if (ruling !== 'decline') {
         if (!refound.includes(earlier)) refound.push(earlier);
         return;
       }
+      // Any other re-find the arbiter declines is not the finding back: it neither retries nor stops the run, and
+      // is recorded as a declined finding of its own, so finders omit it from then on.
     }
     if (unverified) verdict = undefined;
     const category = choice(c, 'category', CATEGORIES, where) as string;
-    const finding: Finding = {
+    const found: Finding = {
       id: 0,
       held: false,
       location: loc,
@@ -695,13 +692,25 @@ function report(file: string, input: Json): Result {
       opinion,
       options: options(c, where),
     };
+    // The rest of it stands: a re-raise may name one site only, and an inline round gives no verdict.
+    const finding = declinedBefore
+      ? Object.assign(declinedBefore, {
+          ruling,
+          opinion,
+          verdict: found.verdict ?? declinedBefore.verdict,
+          options: found.options,
+          outcome: undefined,
+          reason: undefined,
+        })
+      : found;
     if (ruling === 'decline') {
       finding.outcome = 'skipped';
       finding.reason = declineLine(finding);
     } else if (state.autonomous && category === 'spec' && !finding.options) {
       throw new InputError(`${where}.options: under --fsd a spec finding carries its routes as options, since the run takes the recommended one`);
     }
-    fresh.push(finding);
+    const into = declinedBefore ? reruled : fresh;
+    if (!into.includes(finding)) into.push(finding);
   });
   const own = loop && arbiter ? arbiterFindings(state, arbiter, agent) : [];
 
@@ -717,9 +726,10 @@ function report(file: string, input: Json): Result {
   state.findings.push(...kept);
   agent.push(...warnings(kept));
 
-  const declined = fresh.filter((f) => f.ruling === 'decline');
+  const ruled = [...fresh, ...reruled];
+  const declined = ruled.filter((f) => f.ruling === 'decline');
   // Every run applying fixes has an arbiter, so a finding it left unruled is named unjudged.
-  const unjudged = state.mode !== 'report' ? fresh.filter((f) => !f.ruling) : [];
+  const unjudged = state.mode !== 'report' ? ruled.filter((f) => !f.ruling) : [];
   // A report-only run takes no snapshot and holds none, so nothing of its tree ever reads as changed.
   const tree = state.mode === 'report' ? undefined : snapshot(file);
   const moved = tree !== (state.handed ?? state.base);
@@ -734,7 +744,7 @@ function report(file: string, input: Json): Result {
       n: state.rounds.length + 1,
       delta_over: deltaOver,
       level,
-      found: fresh.length + refound.length + own.length,
+      found: ruled.length + refound.length + own.length,
       new: kept.length,
       declined: declined.length,
       judged,
@@ -748,7 +758,7 @@ function report(file: string, input: Json): Result {
     if (arbiter?.recertify !== undefined && typeof arbiter.recertify !== 'boolean') {
       throw new InputError('input.arbiter.recertify: expected true or false');
     }
-    return flag(loopRound(file, state, tree as string, round, fresh, own, refound, agent, arbiter?.recertify === true));
+    return flag(loopRound(file, state, tree as string, round, fresh, own, refound, reruled, agent, arbiter?.recertify === true));
   }
 
   // The report rows what the run acts on; its declines are a footer count, listed by held on request.
@@ -851,6 +861,7 @@ function loopRound(
   fresh: Finding[],
   own: Finding[],
   refound: Finding[],
+  reruled: Finding[],
   agent: string[],
   asked: boolean,
 ): Result {
@@ -871,7 +882,8 @@ function loopRound(
   }
   if (stood.length) state.stop = { condition: 'fix_not_taking', tripped: ids(stood) };
   const queued = [...fresh.filter((f) => f.ruling !== 'decline'), ...own];
-  state.queue.push(...[...queued, ...retry].map((f) => f.id));
+  const revived = reruled.filter((f) => f.ruling !== 'decline');
+  state.queue.push(...[...queued, ...revived, ...retry].map((f) => f.id));
   state.queue.unshift(...stood.map((f) => f.id));
 
   // fourth_novel_round counts gate calls past the run's first that left, after declines, a finding none before had;
@@ -894,7 +906,7 @@ function loopRound(
   const back = retry.filter((f) => !f.came_back);
   if (back.length) agent.push(`retry: ${ids(back)} came back after ${back.length === 1 ? 'its' : 'their'} outcome, queued for one retry`);
   // The block rows only what the run acts on; its declines are a header count.
-  return { user: roundBlock(state, round, queued), agent: [...step.lead, ...agent, ...step.lines], handoff: step.handoff };
+  return { user: roundBlock(state, round, [...queued, ...revived]), agent: [...step.lead, ...agent, ...step.lines], handoff: step.handoff };
 }
 
 function checksText(checks: string): string {
@@ -947,7 +959,7 @@ function next(state: State, roundEnd: boolean, tree: () => string): Step {
       // A batch whose edits no snapshot sees, an ignored file's say, would be handed a diff that prints nothing.
       state.base === state.handed
         ? `then: the batch changed nothing the tree shows; ${over} and no candidates`
-        : `then: a delta round over \`git diff ${state.base} ${state.handed}\` at ${state.level === 'inline' ? 'inline' : `the level it earns, inline to at most ${state.level}`}; ${over} and that level and, where it has a candidate, the arbiter's reply`,
+        : `then: a delta round over \`git diff ${state.base} ${state.handed}\` at ${state.level === 'inline' ? 'inline' : `the level it earns, inline to at most ${state.level}`}; ${over} and that level and, where it kept a finding, the arbiter's reply`,
     );
   } else if (state.queue.length) {
     handoff = 'fix';
@@ -1045,9 +1057,14 @@ function batchAdvice(state: State): string[] {
   return out;
 }
 
-// A finding the arbiter declined and nothing has overruled since: a count on every surface, listed by held.
+// A finding the arbiter declined and nothing has overruled since.
 function arbiterSkipped(f: Finding): boolean {
   return f.outcome === 'skipped' && f.ruling === 'decline';
+}
+
+// The declines a loop's closing rows beside the count: a confirmed defect left standing is the user's to know of.
+function listedDecline(f: Finding): boolean {
+  return arbiterSkipped(f) && f.verdict === 'confirmed' && !QUALITY.includes(f.category);
 }
 
 // The disposition ledger's standing entries: what the run settled without a change to the tree.
@@ -1071,7 +1088,7 @@ function ledgerLines(state: State): string[] {
   if (!entries.length) return [];
   return [
     'ledger, for every finder brief:',
-    'Omit a candidate matching an entry below — same defect at the same location for the same reason; a different mechanism at a listed location, or a refuted entry whose proving line the tree no longer holds, is new.',
+    'Omit a candidate matching an entry below — same defect at the same location for the same reason; a different mechanism at a listed location, or a declined or refuted entry whose reason the tree no longer bears out, is new.',
     ...entries,
   ];
 }
@@ -1270,8 +1287,13 @@ function closingReport(state: State, line: string): string {
   if (unverified.length) {
     qualifier.push(unverified.length === rounds.length ? 'every pass ran unverified' : `${ids(unverified, 'R')} ran unverified`);
   }
-  const declined = state.findings.filter(arbiterSkipped).length;
-  if (declined) qualifier.push(`⚖️ ${declined} declined (ask for ${declined === 1 ? 'it' : 'them'})`);
+  const declined = state.findings.filter(arbiterSkipped);
+  const listed = declined.filter(listedDecline).length;
+  if (listed) {
+    qualifier.push(`⚖️ ${declined.length} declined, ${listed} listed${listed < declined.length ? ' (ask for the rest)' : ''}`);
+  } else if (declined.length) {
+    qualifier.push(`⚖️ ${declined.length} declined (ask for ${declined.length === 1 ? 'it' : 'them'})`);
+  }
   const unjudged = rounds.filter((r) => r.unjudged.length).map((r) => r.n);
   if (unjudged.length) qualifier.push(`⚖️ ${ids(unjudged, 'R')} ran unjudged`);
 
@@ -1287,9 +1309,8 @@ function closingReport(state: State, line: string): string {
   ].filter(Boolean);
   const head = [`\`${line}\``, qualifier.join(' · '), ledger.join(' · ')].join('\\\n');
 
-  // The arbiter's declines stay the qualifier's count, as on round blocks.
   const settledRows = state.findings
-    .filter((f) => standing(f) && !arbiterSkipped(f))
+    .filter((f) => standing(f) && (!arbiterSkipped(f) || listedDecline(f)))
     .map((f) => outcomeRow(state, f))
     .join('\n');
   const open = openParked(state).sort((a, b) => a.id - b.id);

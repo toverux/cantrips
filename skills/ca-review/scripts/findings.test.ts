@@ -421,30 +421,7 @@ withSandbox('an index ruled twice is rejected by name', (s) => {
   assert.match(out.agent, /^input error: input\.arbiter\.rulings\[2\]\.index: 2 is ruled twice$/m);
 });
 
-withSandbox("a merged entry takes its indices' one ruling, the first index's opinion shown, and is rejected where they differ", (s) => {
-  s.call('start', { level: 'medium', mode: 'fix', target: 't' });
-  const rulings = [
-    { index: 1, ruling: 'fix', opinion: 'ok' },
-    { index: 2, ruling: 'decline', opinion: 'the second opinion' },
-    { index: 3, ruling: 'decline', opinion: 'the third opinion' },
-  ];
-  const report = (index: number[]) =>
-    s.call('report', { spec: true, verifiers: { count: 1, grouping: 'file' }, arbiter: { rulings }, candidates: [{ ...REUSE, index }] });
-  const differing = report([1, 3]);
-  assert.equal(differing.status, 2);
-  assert.match(
-    differing.agent,
-    /^input error: input\.candidates\[0\]\.index: the arbiter's rulings on 1, 3 differ: resend its findings as separate entries$/m,
-  );
-  // An index the arbiter left unruled is a fix, so it differs from a decline too.
-  assert.equal(report([2, 4]).status, 2);
-  const agreeing = report([3, 2]);
-  assert.equal(agreeing.status, 0);
-  assert.match(agreeing.user, /⚖️ 1 declined \(ask for it\)$/);
-  assert.match(s.call('held').user, /^ {2}⚖️ declined: the third opinion$/m);
-});
-
-withSandbox('a merged entry holding an index the arbiter left unruled is unjudged where the rest are fixes', (s) => {
+withSandbox('a merged entry carries the one index it was ruled under, and a list of them is rejected', (s) => {
   s.call('start', { level: 'medium', mode: 'fix', target: 't' });
   const out = s.call('report', {
     spec: true,
@@ -452,9 +429,8 @@ withSandbox('a merged entry holding an index the arbiter left unruled is unjudge
     arbiter: { rulings: [{ index: 1, ruling: 'fix', opinion: 'ok' }] },
     candidates: [{ ...REUSE, index: [1, 2] }],
   });
-  assert.equal(out.status, 0);
-  assert.match(out.user, / · ⚖️ unjudged: F1$/);
-  assert.match(out.agent, /^next: apply F1 in ID order$/m);
+  assert.equal(out.status, 2);
+  assert.match(out.agent, /^input error: input\.candidates\[0\]\.index: expected an integer$/m);
 });
 
 for (const level of ['inline', 'low']) {
@@ -695,7 +671,7 @@ withSandbox('the loop queues everything found, sizes each batch by the cap, and 
   assert.match(first.agent, /^next: apply F1–F4$/m);
   s.write('src/a.ts', 'export const a = 2;\n');
   const outcome = s.call('outcomes', { outcomes: [1, 2, 3, 4].map((id) => ({ id, outcome: 'fixed' })) });
-  assert.match(outcome.agent, /^then: a delta round over `git diff [0-9a-f]{40} [0-9a-f]{40}` at inline; call report with delta_over \["F1","F2","F3","F4"\] \(F1 `src\/f1\.ts:1`, F2 `src\/f2\.ts:2`, F3 `src\/f3\.ts:3`, F4 `src\/f4\.ts:4`\) and that level and, where it has a candidate, the arbiter's reply$/m);
+  assert.match(outcome.agent, /^then: a delta round over `git diff [0-9a-f]{40} [0-9a-f]{40}` at inline; call report with delta_over \["F1","F2","F3","F4"\] \(F1 `src\/f1\.ts:1`, F2 `src\/f2\.ts:2`, F3 `src\/f3\.ts:3`, F4 `src\/f4\.ts:4`\) and that level and, where it kept a finding, the arbiter's reply$/m);
   const delta = s.call('report', { spec: true, checks: 'none', level: 'inline', delta_over: ['F1', 'F2', 'F3', 'F4'], candidates: [bug(7)] });
   assert.match(delta.user, /^\*\*R2\*\* 🔬 delta over F1–F4 · inline · 1 found · 1 new · no checks · ⚖️ unjudged: F7$/m);
   assert.match(delta.user, /^- \*\*F7\*\* /m);
@@ -766,7 +742,7 @@ withSandbox('a finding that comes back is queued for one retry, then parked', (s
   assert.match(second.agent, /^next: park F1, since it came back after its retry$/m);
 });
 
-withSandbox('a re-find of a skipped, parked or queued finding is not new', (s) => {
+withSandbox('a re-find of a parked or queued finding is not new', (s) => {
   s.call('start', { level: 'medium', mode: 'loop', target: 't' });
   s.call('report', {
     ...VERIFIED,
@@ -784,13 +760,91 @@ withSandbox('a re-find of a skipped, parked or queued finding is not new', (s) =
     arbiter: {},
     candidates: [
       { ...bug(2), same_as: 'F2' },
-      { ...bug(3), same_as: 'F3' },
       { ...bug(4), same_as: 'F4' },
     ],
   });
-  assert.match(out.user, /· 3 found · 0 new ·/);
+  assert.match(out.user, /· 2 found · 0 new ·/);
   assert.match(out.agent, /^next: apply F4$/m);
   assert.match(out.agent, /^then: call outcomes over F4$/m);
+});
+
+withSandbox('a declined finding the arbiter now rules fix returns to the queue under its own ID, and closes as fixed', (s) => {
+  s.call('start', { level: 'medium', mode: 'loop', target: 't' });
+  s.call('report', { ...VERIFIED, ...judged([fix(1), bug(2, { ruling: 'decline', opinion: 'the reference teaches it' })]) });
+  s.write('src/a.ts', 'export const a = 2;\n');
+  s.call('outcomes', { outcomes: [{ id: 'F1', outcome: 'fixed' }] });
+  const back = s.call('report', {
+    ...VERIFIED,
+    delta_over: ['F1'],
+    ...judged([fix(2, { same_as: 'F2', opinion: 'the reference lost it' })]),
+  });
+  assert.match(back.user, /· 1 found · 0 new · ⚖️ 0 declined ·/);
+  assert.match(back.user, /^- \*\*F2\*\* 🐛 `src\/f2\.ts:2`: bug 2\\$/m);
+  assert.match(back.agent, /^next: apply F2$/m);
+  assert.equal(s.call('held').user, 'Nothing was held back or declined.');
+  s.write('src/a.ts', 'export const a = 3;\n');
+  s.call('outcomes', { outcomes: [{ id: 'F2', outcome: 'fixed' }] });
+  s.call('report', { ...VERIFIED, delta_over: ['F2'], arbiter: {}, candidates: [] });
+  const green = s.call('close').user;
+  assert.match(green, /^`GREEN: /);
+  assert.match(green, /fixed 2 correctness/);
+  assert.doesNotMatch(green, /declined/);
+});
+
+withSandbox('a declined finding declined again keeps its ID and takes the new reason', (s) => {
+  s.call('start', { level: 'medium', mode: 'loop', target: 't' });
+  s.call('report', { ...VERIFIED, ...judged([fix(1), bug(2, { ruling: 'decline', opinion: 'rare' })]) });
+  s.write('src/a.ts', 'export const a = 2;\n');
+  s.call('outcomes', { outcomes: [{ id: 'F1', outcome: 'fixed' }] });
+  const again = s.call('report', { ...VERIFIED, delta_over: ['F1'], ...judged([bug(2, { same_as: 'F2', ruling: 'decline', opinion: 'still rare' })]) });
+  assert.match(again.user, /· 1 found · 0 new · ⚖️ 1 declined ·/);
+  assert.match(again.agent, /^next: call close$/m);
+  const held = s.call('held').user;
+  assert.match(held, /^ {2}⚖️ declined: still rare$/m);
+  assert.equal((held.match(/^- \*\*F/gm) ?? []).length, 1);
+});
+
+withSandbox('a confirmed bug declined again in an inline round keeps its closing row and its other sites', (s) => {
+  s.call('start', { level: 'medium', mode: 'loop', target: 't' });
+  s.call('report', { ...VERIFIED, ...judged([fix(1), bug(2, { also: ['src/g.ts:9'], ruling: 'decline', opinion: 'rare' })]) });
+  s.write('src/a.ts', 'export const a = 2;\n');
+  s.call('outcomes', { outcomes: [{ id: 'F1', outcome: 'fixed' }] });
+  const again = bug(2, { same_as: 'F2', verdict: undefined, ruling: 'decline', opinion: 'still rare' });
+  s.call('report', { ...VERIFIED, delta_over: ['F1'], level: 'inline', ...judged([again]) });
+  assert.match(s.call('close').user, /· ⚖️ 1 declined, 1 listed\\\n[^]*^- \*\*F2\*\* 🐛 `src\/f2\.ts:2`.*`src\/g\.ts:9`.*\\\n {2}⚖️ declined: still rare$/m);
+});
+
+withSandbox('a finding the user declined stays settled when it is found again', (s) => {
+  loopWithFix(s, 2);
+  s.call('outcomes', { outcomes: [{ id: 'F2', outcome: 'parked', kind: 'user', options: OPTIONS }] });
+  s.call('answers', { answers: [{ id: 'F2', action: 'skip', reason: 'you: never configured' }] });
+  const out = s.call('report', { ...VERIFIED, delta_over: ['F1'], ...judged([fix(2, { same_as: 'F2' })]) });
+  assert.match(out.agent, /^next: call close$/m);
+  assert.match(s.call('ledger').agent, /^- F2 .* — skipped: you: never configured$/m);
+});
+
+withSandbox('the closing lists each confirmed bug or spec mismatch the arbiter declined, and counts the rest', (s) => {
+  const closing = (candidates: Record<string, unknown>[]) => {
+    s.call('start', { level: 'medium', mode: 'loop', target: 't', fresh: true });
+    s.call('report', { ...VERIFIED, ...judged(candidates) });
+    return s.call('close').user;
+  };
+  const no = (opinion: string) => ({ ruling: 'decline', opinion });
+  assert.equal(
+    closing([{ ...LRU, ...no('nothing evicts here') }, { ...RETRIES, ...no('rare') }, { ...REUSE, ...no('no abort signal') }]),
+    [
+      '`GREEN: nothing left to fix or re-review, checks at baseline`\\',
+      'Checks at baseline · ⚖️ 3 declined, 1 listed (ask for the rest)\\',
+      '🧾 1 certifying pass, 0 delta rounds · nothing fixed · 1 settled inline',
+      '',
+      '🐛 correctness · ⚖️ arbiter',
+      '',
+      '- **F1** 🐛 `src/cache/lru.ts:42`: `evict()` drops the entry it just inserted\\',
+      '  ⚖️ declined: nothing evicts here',
+    ].join('\n'),
+  );
+  assert.match(closing([{ ...SPEC, ...no('per user is what ships') }]), /· ⚖️ 1 declined, 1 listed\\$/m);
+  assert.match(closing([{ ...REUSE, ...no('no abort signal') }]), /· ⚖️ 1 declined \(ask for it\)\\$/m);
 });
 
 withSandbox('fix_not_taking stops on a certifying pass that brings back a fixed finding', (s) => {
@@ -1289,7 +1343,7 @@ withSandbox('ledger prints the finder-brief block for the agent only', (s) => {
     out.agent,
     [
       'ledger, for every finder brief:',
-      'Omit a candidate matching an entry below — same defect at the same location for the same reason; a different mechanism at a listed location, or a refuted entry whose proving line the tree no longer holds, is new.',
+      'Omit a candidate matching an entry below — same defect at the same location for the same reason; a different mechanism at a listed location, or a declined or refuted entry whose reason the tree no longer bears out, is new.',
       '- F1 `src/api/client.ts:88`, `src/api/admin.ts:12`: reimplements `retry()` from `utils/retry.ts` — skipped: ⚖️ declined: no abort signal there',
       '- `src/f9.ts:9`: bug 9 — refuted: guarded at `f9.ts:3`',
     ].join('\n'),
@@ -1390,12 +1444,12 @@ withSandbox('answers names the overrule route for a finding the arbiter declined
   );
 });
 
-withSandbox("at every level, a delta round with a candidate is reported with the arbiter's reply", (s) => {
-  assert.match(loopWithFix(s).agent, /; call report with delta_over \["F1"\] \(F1 `src\/f1\.ts:1`\) and that level and, where it has a candidate, the arbiter's reply$/m);
+withSandbox("at every level, a delta round that kept a finding is reported with the arbiter's reply", (s) => {
+  assert.match(loopWithFix(s).agent, /; call report with delta_over \["F1"\] \(F1 `src\/f1\.ts:1`\) and that level and, where it kept a finding, the arbiter's reply$/m);
   s.call('start', { level: 'inline', mode: 'loop', target: 't', fresh: true });
   s.call('report', { spec: false, checks: 'baseline', candidates: [bug(1)] });
   s.write('src/a.ts', 'export const a = 3;\n');
-  assert.match(s.call('outcomes', { outcomes: [{ id: 'F1', outcome: 'fixed' }] }).agent, /; call report with delta_over \["F1"\] \(F1 `src\/f1\.ts:1`\) and that level and, where it has a candidate, the arbiter's reply$/m);
+  assert.match(s.call('outcomes', { outcomes: [{ id: 'F1', outcome: 'fixed' }] }).agent, /; call report with delta_over \["F1"\] \(F1 `src\/f1\.ts:1`\) and that level and, where it kept a finding, the arbiter's reply$/m);
   const closing = s.call('report', { spec: false, checks: 'baseline', delta_over: ['F1'], candidates: [] });
   assert.match(closing.agent, /^next: call close$/m);
   assert.match(s.call('close').user, /^Checks at baseline · every pass ran unverified · ⚖️ R1 ran unjudged\\$/m);
