@@ -1,5 +1,25 @@
 # Changelog
 
+## [7.0.0](https://github.com/toverux/cantrips/compare/v6.3.0...v7.0.0) (2026-12-25)
+
+
+### ⚠ BREAKING CHANGES
+
+* **review:** `/ca-review` edits files by default, and its `--loop` and `--fix` flags are gone. Type `/ca-review` for `--loop` or `--fix`, `/ca-review --auto` for `--fsd`, which is still read as its old name for now, and ask in words for no edits to get a report alone. A review started before the update starts over.
+
+### Features
+
+* **compound:** cite code by name, not line, so solution docs outlive edits (CE v3.42.0 sync) ([1fc8c3b](https://github.com/toverux/cantrips/commit/1fc8c3ba9fe65e93ddf192190601aeaea46cb9a0))
+* **grilling:** settle small decisions and list them, so the questions left are worth answering ([09d5025](https://github.com/toverux/cantrips/commit/09d50259b2c2ffc4f40cad6427e3c799e1d5eeeb)), refs [#64](https://github.com/toverux/cantrips/issues/64) [#118](https://github.com/toverux/cantrips/issues/118)
+* **review:** fix until green by default, with `--auto` to hand it off, so no mode needs recalling ([a35d6f6](https://github.com/toverux/cantrips/commit/a35d6f6486b7c9cd96e7df54c6cc638fb8beb0a7)), refs [#116](https://github.com/toverux/cantrips/issues/116) [#68](https://github.com/toverux/cantrips/issues/68)
+* **review:** have the arbiter rule with the verdicts in hand, so no ruling needs a second one ([bb6a31d](https://github.com/toverux/cantrips/commit/bb6a31d96efaecdaeffdb0ce54f27c8527ba002b)), refs [#52](https://github.com/toverux/cantrips/issues/52) [#53](https://github.com/toverux/cantrips/issues/53) [#86](https://github.com/toverux/cantrips/issues/86) [#87](https://github.com/toverux/cantrips/issues/87) [#102](https://github.com/toverux/cantrips/issues/102) [#111](https://github.com/toverux/cantrips/issues/111)
+* **skills:** keep work whole unless a split pays off, so small work skips the spec and the tickets ([807961b](https://github.com/toverux/cantrips/commit/807961b06875f16fd5f349ab867f077a6e8c86a3)), refs [#126](https://github.com/toverux/cantrips/issues/126) [#135](https://github.com/toverux/cantrips/issues/135) [#146](https://github.com/toverux/cantrips/issues/146) [#149](https://github.com/toverux/cantrips/issues/149)
+
+
+### Bug Fixes
+
+* **review:** keep the gate's snapshots beside its state where `.git` is read-only, as on Codex ([3c44f15](https://github.com/toverux/cantrips/commit/3c44f150e64bcc477cb2ff1dc3cfe7f32705ce08)), refs [#62](https://github.com/toverux/cantrips/issues/62)
+
 ## [6.3.0](https://github.com/toverux/cantrips/compare/v6.2.0...v6.3.0) (2026-12-23)
 
 
