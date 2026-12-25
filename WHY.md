@@ -177,9 +177,10 @@ anchors on the first plausible idea.
 ### Grilling inverts the agent's default posture
 
 Agents are agreeable: they fill gaps with silent assumptions and build the wrong thing confidently.
-`/ca-grilling` runs rounds over a decision tree, asking the whole frontier each round — every
+`/ca-grilling` runs rounds over a design tree, asking the whole frontier each round — every
 question whose prerequisites are settled — each numbered and carrying a recommended answer. Facts
-get looked up in the environment; *decisions* stay yours.
+get looked up in the environment; *decisions* stay yours, save the small ones, which the agent
+settles and lists for you to change.
 
 ### Faithfulness to upstream is a maintenance strategy
 

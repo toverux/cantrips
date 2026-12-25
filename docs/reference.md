@@ -50,14 +50,16 @@ the authoritative source. 🧑 you type it; 🤖 the agent loads it on its own w
 ### `/ca-grilling`
 
 **A relentless interview that stress-tests a plan before any code exists.** The interview runs in
-**rounds** over a decision tree, each round asking the whole **frontier**, every question whose
-prerequisites are settled, numbered and each with a recommended answer. Facts are looked up in the
-environment, a fact living in external docs routes to `/ca-research`, and _decisions_ are yours. It
-closes when the frontier is empty, pointing at `/ca-implement`, or at `/ca-spec` where the work is
-worth another round of questions: a part you would land on its own, a part that decides how the rest
-is built, or a diff large enough to hide a dropped decision. Where a deputy answered, it closes on a
-recap of every question and its decision, the surprising ones in bold; change one, and any question
-it reopens comes to you.
+**rounds** over a design tree, each round asking the whole **frontier**, every question whose
+prerequisites are settled, numbered and each with a recommended answer. `--1` (or `--one`) asks one
+question per message instead. Facts are looked up in the environment, a fact living in external docs
+routes to `/ca-research`, and _decisions_ are yours, save the small ones: what you could undo
+cheaply and would not be surprised by, the agent settles and lists under 📌 **Assumed**, for you to
+change by number. It closes when the frontier is empty, pointing at `/ca-implement`, or at
+`/ca-spec` where the work is worth another round of questions: a part you would land on its own, a
+part that decides how the rest is built, or a diff large enough to hide a dropped decision. Where a
+deputy answered, it closes on a recap of every question and its decision, the surprising ones in
+bold, then what was assumed; change one, and any question it reopens comes to you.
 
 ### `/ca-spec`
 

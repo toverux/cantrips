@@ -67,6 +67,7 @@ Name a number to change it.
 ```
 
 It lists every question since the last recap, the header counting only the deputy's, each decision as it finally stands and in words, never an option's letter.
+Every decision assumed since then goes above the recap's last line, as `- Qn · <the decision>` under a bare `📌 **Assumed**`.
 Bold the few decisions the user is likeliest to question, and name them in the header; a recap with none is rare.
 
 Where the user changes a decision, the questions that reopens are put to them in advisor mode; the earlier mode returns once none is open.

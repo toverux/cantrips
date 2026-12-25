@@ -222,7 +222,7 @@ What to know first:
 
 | Skill                                                         | What it does                                             |
 | ------------------------------------------------------------- | -------------------------------------------------------- |
-| [`/ca-grilling`](docs/reference.md#ca-grilling)               | Questions your plan until nothing is assumed.            |
+| [`/ca-grilling`](docs/reference.md#ca-grilling)               | Questions your plan until every decision is settled.     |
 | [`/ca-spec`](docs/reference.md#ca-spec)                       | Writes the decisions down as a spec.                     |
 | [`/ca-tickets`](docs/reference.md#ca-tickets)                 | Slices a spec into tickets, where a split is worth it.   |
 | [`/ca-implement`](docs/reference.md#ca-implement)             | Builds the spec or one ticket.                           |
