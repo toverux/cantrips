@@ -1,7 +1,7 @@
 ---
 name: ca-prototype
 description: Build a throwaway prototype to answer a design question. Use when the user wants to sanity-check whether a state model or logic feels right, or explore what a UI should look like.
-version: 2.0.0
+version: 2.0.1
 source: mattpocock/skills@1.3.2 (prototype)
 ---
 

@@ -2,7 +2,7 @@
 name: ca-tickets
 description: Break a spec, plan, or the current conversation into tracer-bullet tickets, each declaring its blocking edges.
 disable-model-invocation: true
-version: 2.0.0
+version: 2.0.1
 source: mattpocock/skills@1.3.2 (to-tickets)
 ---
 
@@ -17,7 +17,7 @@ Break a plan, spec, or conversation into a set of **tickets**: tracer-bullet ver
 Work from whatever is already in the conversation context. If the user names a spec, fetch it in full — the fetch-spec verb.
 The loop config translates the storage verbs: it is `docs/agents/cantrips-loop.md`, and when that doc is absent the plugin defaults ([defaults.md](../ca-setup-loop/defaults.md)) govern.
 
-### 2. Explore the codebase
+### 2. Explore the codebase (optional)
 
 If you have not already explored the codebase, do so to understand the current state of the code. Ticket titles and descriptions should use the project's domain vocabulary.
 

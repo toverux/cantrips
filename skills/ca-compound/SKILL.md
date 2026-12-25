@@ -2,8 +2,8 @@
 name: ca-compound
 description: Capture this session's durable learnings and route each to the right knowledge store, every write gated on the user or their deputy. Use at loop end when /ca-commit's opening scan finds candidates, when /ca-diagnosing-bugs closes out a fix, or when the user wants to capture, remember, or write down a learning, convention, gotcha, decision, or preference, or asks for a refresh: an audit of the knowledge stores against the current code.
 argument-hint: '[optional: what to capture, or refresh and a scope; blank scans the whole session]'
-version: 2.0.0
-source: EveryInc/compound-engineering-plugin@3.38.1 (ce-compound)
+version: 2.1.0
+source: EveryInc/compound-engineering-plugin@3.42.0 (ce-compound)
 ---
 
 Harvest what this session learned so future sessions inherit it.

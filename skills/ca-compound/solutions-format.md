@@ -46,8 +46,9 @@ saves a future agent from re-walking them.
 
 ## Root cause
 
-The actual mechanism, grounded in the code — cite `file:line` for behavior claims rather
-than asserting from memory.
+The actual mechanism, grounded in the code — cite the file and the function, class, or config
+key that defines the behavior rather than asserting from memory; add a line number only when
+no name identifies the spot.
 
 ## Fix
 

@@ -1,6 +1,6 @@
 # Fork divergence ledger
 
-How this plugin relates to every skill of its two upstreams — [mattpocock/skills](https://github.com/mattpocock/skills) at v1.3.2 and [EveryInc/compound-engineering-plugin](https://github.com/EveryInc/compound-engineering-plugin) at compound-engineering-v3.38.1.
+How this plugin relates to every skill of its two upstreams — [mattpocock/skills](https://github.com/mattpocock/skills) at v1.3.2 and [EveryInc/compound-engineering-plugin](https://github.com/EveryInc/compound-engineering-plugin) at compound-engineering-v3.42.0.
 Every upstream skill has a section: a forked skill lists how it deliberately differs and why — a wholesale rewrite's section naming the divergences worth recording rather than every one there is — and the rest are marked "Not ported." with the reason where one is known.
 Updated in the same edit that creates or ends a difference, whether a sync skips an upstream delta or a session rewrites a fork's own text; `/sync-upstream` keeps every listed difference standing without re-litigation, save a divergence whose bullet offers no justification beyond house formatting — that class its audit may re-propose until the bullet records a reason.
 That standing is anchored, not permanent: a listed difference stands for as long as the upstream text its bullet was anchored to survives, and once upstream rewrites that text the delta is judged afresh.
@@ -221,7 +221,7 @@ Verified against `v1.3.2`.
 - Upstream's "Check with the user that these seams match their expectations." replaced by one numbered round holding the seams and step 2's ADR questions, in `/ca-grilling`'s question block and its "yes" sentence copied word for word and numbered on from the interview — the seams check and the ADR questions are one stop before drafting, and a numbered question with a recommendation is what a user answers in one word.
 - New steps 4 to 6 with no upstream counterpart: the draft is a file, a background mid-tier sub-agent rereads it on three checks (traced, evidenced, covered) until a pass changes no decision, claim or gap, the agent being the draft's only writer, and what only the user can settle arrives as one numbered round — upstream publishes its first synthesis unread, and specs published that way carried decisions the user never made and claims firmer than their evidence.
 - The publish step, upstream's step 3, publishes once from the corrected draft file, and states the freeze-and-annotate rule — work-status lines out, body rewritable in the publishing session until implementation starts and carried into the tickets it touches, dated annotations via the annotate-spec verb anywhere else — because downstream sessions read the spec as a point-in-time decision record, a lifecycle upstream delegates to its tracker, while a correction made before anything read the spec has no record to preserve.
-- Seams step condensed from four rule sentences to two and repointed at `/ca-implement` and `/ca-codebase-design` — upstream restates the highest-seam rule, and the fork owns the seam vocabulary in a dedicated skill.
+- Seams step opens on a sentence of this fork's, naming `/ca-implement` and `/ca-codebase-design`, in place of upstream's "Sketch out the seams at which you're going to test the feature." — the seams are `/ca-implement`'s to drive, and the fork owns the seam vocabulary in a dedicated skill; the four rule sentences after it ride byte-identical.
 - Upstream's "Testing Decisions" template section replaced by "Test Seams" carrying the seams approved in step 3 — the fork's contract with `/ca-implement` is the approved seam list, not a general description of what makes a good test.
 - The routing clause sits at each of the skill's three rounds (step 3's, step 6's residue and the extra round at step 6's close), and the opening guard and the reread's Traced check count a deputy's answer as the user's — `/ca-spec` is the one skill that asks what the user decided, and a delegated interview would otherwise draft nothing and trace to nothing.
 
@@ -241,9 +241,6 @@ Verified against `v1.3.2`.
 
 Verified against `v1.3.2`.
 
-- The `NOTES.md` bullet gains a "refer back to it when designing lessons or working with the user" clause, and upstream's trailing `## NOTES.md` section is not carried — the section carried that directive, which the bullet alone lacked, so the clause keeps it stated once, at the point of use.
-- The learning-records bullet drops upstream's "loosely equivalent to architectural decision records in software development" analogy and its `0001-<dash-case-name>.md` naming sentence — the numbering rule already lives in LEARNING-RECORD-FORMAT.md and the analogy earns nothing at the point of use.
-- LEARNING-RECORD-FORMAT.md spells out "architectural decision records" where upstream writes "ADRs" — dropping the analogy from SKILL.md left the acronym with no expansion anywhere in the skill.
 - The Glossaries closing line links GLOSSARY-FORMAT.md — upstream ships the file but no upstream skill body points at it.
 
 ### /ca-tickets (to-tickets)
@@ -256,7 +253,6 @@ Verified against `v1.3.2`.
   The closing passage's "In either form," opener goes with it, reworded to "in tickets" inside the sentence.
 - The ticket template's `**Status:** ready-for-agent` line not carried — it is upstream's triage label vocabulary, which has no counterpart here.
 - The `/setup-matt-pocock-skills` prerequisite line not carried — per-repo setup is `/ca-setup-loop`'s job here, reached through the loop config the fork already points at.
-- Step 2's heading drops upstream's "(optional)" — the step's own first line already makes the exploration conditional.
 - Step 2's "domain glossary vocabulary" trimmed to "domain vocabulary" — upstream's provisioned glossary is a convention this pipeline never establishes.
 - Step 2's "respect ADRs in the area you're touching" not carried — the ADR read belongs to `/ca-spec` step 2 in this pipeline, which flags conflicts into the spec body this skill breaks down; the conversation-only route runs without the read, an accepted gap.
 - The vertical-slice rule on context-window sizing gains "— one ticket, one `/ca-implement` run" — the size that matters here is one run of the step this fork's closing pointer names.
@@ -382,7 +378,7 @@ Not ported. Upstream marks it in-progress.
 
 ### /ca-commit (ce-commit)
 
-Verified against `compound-engineering-v3.38.1`.
+Verified against `compound-engineering-v3.42.0`.
 
 - Step 4 body discipline rewritten: the body states the problem and why this approach, plain and self-contained, and the session's process (attempts, verification) dies with the session — upstream-style open-ended guidance produced verbose session-narrative bodies.
 - Step 1's compound-candidate scan added — with a diff-review stop on `/ca-compound`'s written prose before it enters a commit, since the destination gate clears a one-line proposal, not the document — along with the loop-closing frame around it (the opening line and Step 5's note that learning writes form their own `docs`-type commit) — `/ca-commit` closes this repo's engineering loop and must leave the tree clean including `/ca-compound`'s writes, which upstream's single-purpose commit skill has no equivalent for.
@@ -403,14 +399,12 @@ Verified against `compound-engineering-v3.38.1`.
 - Upstream's `exclude:<paths>` invocation contract not carried — no caller here passes one, `/ca-commit` being invoked bare — and Step 5's staged-index rationale drops upstream's "a caller's `exclude:` paths" example with it, the rest of the passage riding byte-identical.
 - Upstream's plan-unit subject trailer (append the unit's U-ID, `(U3)`, when a plan Implementation Unit is in hand) not carried — it is ce-plan's plan-format vocabulary, which has no counterpart here; `/ca-spec` is this pipeline's plan artifact and defines no unit IDs.
 - Step 2 has the message add a `Fixes #N` for each item on the `Roadmap items:` line of a resolved ticket, or of the spec once the feature is complete, that no unresolved ticket still lists, conditioned on the line itself so a repo without a roadmap pays no read — a delivered item otherwise stays open, one split over several tickets otherwise closes with the first, and upstream has no roadmap.
-- Step 5 passes the message on stdin, a quoted heredoc with a PowerShell here-string beside it, where upstream writes a message file "outside the repo" — upstream's unnamed file sent concurrent sessions to one shared name, and one committed another session's message, while stdin needs no file and saves the file-write call; the here-string sets `$OutputEncoding` and `[Console]::InputEncoding` to UTF-8 without a BOM first, since Windows PowerShell 5.1 pipes ASCII to a native program, turning every non-ASCII character into `?`, and on a console at code page 65001 writes a BOM before the message.
-  The line on the quoted `'EOF'` stands in for upstream's "No shell parses the message with `-F`" passage, true of a file but not of a heredoc, and upstream's whitespace-cleanup remark is dropped as a no-op, since git cleans a message read from stdin the same way and nothing the agent does turns on it.
-  EveryInc/compound-engineering-plugin#2101 proposes the same text upstream; once it merges, the step carries upstream's bytes and this bullet goes.
+- Step 5's heredoc delimiter reads `CA_COMMIT_MESSAGE_END` where upstream writes `CE_COMMIT_MESSAGE_END` — `CE` is upstream's plugin prefix, and this plugin's is `ca-`; the rest of the stdin commit step rides byte-identical.
 - Step 5 adds two guard lines after upstream's path-list rationale — during a merge or rebase drop the path list (git refuses a partial commit) and check the index first, the bare commit taking it whole; and commit straight after staging, since the path list takes the named files' working-tree content — edges upstream's own text leaves undocumented.
 
 ### /ca-compound (ce-compound)
 
-Verified against `compound-engineering-v3.38.1`.
+Verified against `compound-engineering-v3.42.0`.
 
 - Capture, the body of SKILL.md, is original: written from scratch, with no upstream text carried.
   Upstream's deltas to its capture text are evaluated as content candidates for it and rewritten in this repo's voice, never merged back as text.
@@ -440,17 +434,20 @@ Verified against `compound-engineering-v3.38.1`.
   The fork investigates every doc in scope before a single gate, so there is no batch to order and no continuation to confirm.
 - Upstream's `retire_when` (v3.33.x) carried as one optional line in [solutions-format.md](skills/ca-compound/solutions-format.md) and one judgment rule, "A met retirement condition", in upstream's phrases, so a future sync reconciles that rule against `references/refresh/classify.md` and `references/refresh/investigate.md`.
   Upstream's recommendation to remove the workaround from the code not carried, nor its Keep beside that recommendation: "whether the code should have changed is outside this skill" stands here, so while the code carries the workaround the verdict is Update, the doc saying its premise is gone so a reader stops believing the outside bug live.
+- Upstream's v3.42.0 return rule (`references/form.md`'s "When the lesson has come back", with the assembly, report and refresh passages that serve it: a lesson that recurs although a learning recorded it moves up to a check, a `CODING_STANDARDS.md` condition or a Compound Pack rule, the learning cut down or deleted) not carried — every stronger form it names is upstream's: no capture here writes a check or a standard, and packs are unbundled below; a recurrence here folds into the existing doc, as step 5 says.
+- Upstream's v3.42.0 citation rule carried as the Root cause line of [solutions-format.md](skills/ca-compound/solutions-format.md)'s body template, in upstream's phrases — the file and the function, class, or config key that defines the behavior, a line number only when no name identifies the spot — so a future sync reconciles that line against the extractor brief in `references/research.md`; its refresh half, a drifted line number swapped for a name, carried as one sentence under [refresh.md](skills/ca-compound/refresh.md)'s Update verdict, in upstream's phrases, reconciled against `references/refresh/overview.md`; the brief itself, the validator's flag for a line past the end of its file and the copies of the rule in the sub-agent prompts of `references/refresh/investigate.md` and `references/refresh/per-action-flows.md` ride files and a sub-agent strategy the fork does not carry.
+- Upstream's v3.42.0 tree rule (a capture's code claims verify against the code the learning will merge with, read from a branch ref where the working tree holds other unmerged work; a refresh judges citations against the default branch) not carried — it serves a working tree shared by several unmerged branches, a workspace no skill here sets up, and both jobs here read the tree their writes are committed from.
 - Upstream's `assets/` and its schema references (`schema.yaml`, `yaml-schema.md`) not bundled — they encode a richer doc schema (`problem_type`, `component`, `severity` enums, resolution templates) that [solutions-format.md](skills/ca-compound/solutions-format.md) supersedes.
 - Step 2 drains the roadmap inbox where the loop config keeps the roadmap in GitHub issues or the session parked a candidate in another repo, through one pointer sentence to `/ca-roadmap`, its hits written without asking as `/ca-roadmap`'s own writes — upstream has no roadmap, and a round whose only material is roadmap proposals must still run.
 - Upstream's `scripts/` not bundled — its Python validators, pack resolver and session-history extractors would reintroduce a dependency and a check step this repo deliberately lacks, and there is no enum schema left to validate.
 
 ### /ca-simplify (ce-simplify-code)
 
-Verified against `compound-engineering-v3.38.1`.
+Verified against `compound-engineering-v3.42.0`.
 
 - Body rewritten; the mutation boundary paragraph merged from upstream stays byte-identical.
   The pre-release compatibility scaffolding rule sits where upstream's v3.33.x moved it, in the review lens: an item of the Simplification finder in this repo's voice, carrying its own permission because `/ca-review` sends no preservation contract, its exemption sentence word-identical to the one in the contract's code limb, which binds Step 3's check — two sites, so an edit to one finds the other.
-  The model-selection paragraph, carried byte-identical while the fixers were general-purpose dispatches, is folded into Step 2's fallback clause now that the lens finders' definitions pin the tier in frontmatter; `/ca-spec` still carries it for its rereader, with the noun swapped; upstream's v3.33.x override sentence (a model named in the user's instructions or the live prompt outranks the tier) is not carried — a definition's frontmatter is the one place a model is named here, and a per-dispatch override would outrank the pin.
+  The model-selection paragraph, carried byte-identical while the fixers were general-purpose dispatches, is folded into Step 2's fallback clause now that the lens finders' definitions pin the tier in frontmatter; `/ca-spec` still carries it for its rereader, with the noun swapped; upstream's v3.33.x override sentence (a model named in the user's instructions or the live prompt outranks the tier) is not carried — a definition's frontmatter is the one place a model is named here, and a per-dispatch override would outrank the pin; upstream's v3.42.0 Antigravity sentence (`invoke_subagent`, pass `flash`) is not carried into `/ca-spec`'s copy either — the plugin ships on Claude Code and Codex CLI alone.
 - The reviewer personas and `references/personas/` are gone: Step 2 dispatches `/ca-review`'s three mechanical lens finders — `cantrips:finder:reuse`, `cantrips:finder:simplification` and `cantrips:finder:efficiency`, the hunt taxonomy living in their definitions under [`agents/finder/`](agents/finder/) — and, where the scope holds a test file, the `/ca-simplify`-only `cantrips:finder:test-value`, by scoped name, the preservation contract and the resolved scope the whole message save for the proof tests the test-value message also carries, and carries the fallback clause AGENTS.md rule 5 fixes for a plugin agent dispatch, text of this repo's that a sync preserves; the fixer preamble each persona separately repeated is gone with them, since a finder edits nothing and returns each candidate with its `fix`, which is all the preamble asked for — upstream and this fork maintained the same three dimensions in two separately-authored texts that had already drifted apart in both directions, so refining either meant editing both or letting the gap widen.
 - Upstream's code-reuse rule 3 is compressed into the Reuse finder's lens — the **Hand-maintained guarantee** item and the restraint printed under it — and upstream's code-quality rule 3 into the Simplification finder's lens, the copy-paste item plus the consolidation restraint, which states the behavior-preservation gate on consolidating in upstream's own words ("otherwise consolidate only when behavior-preserving") so a finder handed that lens alone carries it without `/ca-simplify`'s preservation contract.
   What the Simplification restraint does not carry is three of that rule's clauses: the platform-guarantee route out of a duplicate, which is the Reuse lens's call here, and the two brakes closing upstream's rule — a branch made reachable by removing a guard is not dead, and a serializer or coercion swap wants proof of exact equivalence first — which this repo prints only under the Reuse lens's **Hand-maintained guarantee** restraint, scoped to that removal.
@@ -489,6 +486,10 @@ Verified against `compound-engineering-v3.38.1`.
 - Step 1's third branch is narrowed to "outside a git repository", where upstream also routes a git repository that yields no diff — inside git the fork's own empty-scope stop asks the user instead, and falling back to conversation files there would simplify material the user never put in scope.
   It drops upstream's "files the user named" as a source on that branch too, branch 1 already holding a user-named scope authoritative.
 - Step 5's "If nothing changed, say so" not carried — the per-lens applied counts and the three skipped categories are reported unconditionally, so a pass that changed nothing says so by reporting zeroes against them.
+
+### afg
+
+Not ported. CE's scheduled autonomous mode, one run picking, delegating and landing the next job unattended (added at v3.42.0); deferred with the autonomous outer loop in [#35](https://github.com/toverux/cantrips/issues/35).
 
 ### ce-babysit-pr
 

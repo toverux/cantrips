@@ -37,6 +37,7 @@ Verdict per file:
   No edit: reported as reviewed, zero churn.
 - **Update** — the problem is still real but the doc drifted, from moved paths and renamed names up to a fix the current code now contradicts.
   On approval: evidence-backed in-place edits; on a contradicted fix, rewrite the doc to the current truth and present it as the rewrite it is.
+  When a cited line number no longer points at what the doc describes, cite the function, class, or config key that defines it instead of a new line number.
 - **Consolidate** — two docs overlap so heavily a maintainer must read both to get the truth.
   On approval: merge unique content into the canonical (broadest, most current) doc, delete the other.
 - **Delete** — both the implementation _and_ the problem domain are gone, or the doc is fully redundant.

@@ -2,7 +2,7 @@
 name: ca-spec
 description: Synthesize the current conversation into a published spec, test seams included.
 disable-model-invocation: true
-version: 2.0.0
+version: 2.0.1
 source: mattpocock/skills@1.3.2 (to-spec)
 ---
 
@@ -20,7 +20,7 @@ Where the conversation holds nothing the user decided or approved about the desi
    Every standing ADR — one whose status is `accepted` — whose subject this feature touches becomes a question in step 3's round, the ones you judge the design compatible with included: state what keeping the ADR concretely preserves in this feature's artifacts, and offer keep, revise or retire.
    On a revise or retire answer, name the ADR and the revised decision in the spec, and note that the revision routes through `/ca-compound` at loop end; `/ca-compound` is the ADR store's sole writer, so the standing record stays as written until then.
 
-3. Propose the **test seams** — the places `/ca-implement` will drive TDD (seam vocabulary: `/ca-codebase-design`). Prefer existing seams to new ones; place any new seam at the highest point you can. The fewer seams across the codebase, the better - the ideal number is one.
+3. Propose the **test seams** — the places `/ca-implement` will drive TDD (seam vocabulary: `/ca-codebase-design`). Existing seams should be preferred to new ones. Use the highest seam possible. If new seams are needed, propose them at the highest point you can. The fewer seams across the codebase, the better - the ideal number is one.
 
 Put the seams and step 2's ADR questions to the user as one numbered round, and wait for the answers before drafting.
 Where this session engaged a deputy through `/ca-deputy` and has not dismissed it, what is put to the user here goes to the deputy instead, as [ROUNDS.md](../ca-deputy/ROUNDS.md) says, and the deputy's reply is printed verbatim under a one-line header before anything acts on it; otherwise it goes to the user as written.

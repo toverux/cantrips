@@ -2,8 +2,8 @@
 name: ca-commit
 description: Scan the session for compound-worthy learnings, then commit the working tree with a repo-appropriate, value-communicating message.
 disable-model-invocation: true
-version: 2.1.0
-source: EveryInc/compound-engineering-plugin@3.38.1 (ce-commit)
+version: 2.1.1
+source: EveryInc/compound-engineering-plugin@3.42.0 (ce-commit)
 ---
 
 Close the loop: harvest the session's learnings first, then create well-crafted git commits from the working tree — learning writes included, so the tree is clean when the loop ends.
@@ -82,14 +82,14 @@ git add file1 file2 file3
 ```
 
 ```bash
-git commit -F - -- file1 file2 file3 <<'EOF'
+git commit -F - -- file1 file2 file3 <<'CA_COMMIT_MESSAGE_END'
 type(scope): subject line
 
 Optional body.
-EOF
+CA_COMMIT_MESSAGE_END
 ```
 
-The quoted `'EOF'` keeps the message literal, `$` and backticks included.
+The quoted delimiter keeps the message literal, `$` and backticks included.
 
 Under PowerShell:
 
