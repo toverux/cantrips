@@ -36,3 +36,5 @@ The script's tests take over the executable model's role as the oracle for the l
 ADR 0002's rule for reviewers — hunt semantics, not case coverage — holds for what remains of `LOOP.md`.
 
 2026-10-01: ADR 0011 moved a batch's record into the script, and the Decision's list of what `LOOP.md` holds was edited in place, an exception to [`adr-format.md`](../../skills/compound/adr-format.md)'s status-flip-only rule.
+
+2026-12-25: ADR 0018 folded `LOOP.md` into the gate's `SKILL.md`, whose length budget replaces the ceiling above; the decision, the script pacing the loop, stands, so the status does not change.

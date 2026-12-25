@@ -38,3 +38,5 @@ A fixing run needs a repository whose object store it can write: Codex CLI's def
 A snapshot copies every untracked, un-ignored file into an object that stays until git prunes it.
 A fix that changes nothing git sees, an ignored file's say, is handed no diff, and its round is reported with no candidates.
 The tree a `report` is compared against and the tree the next diff starts from are separate references: a round that reviewed nothing leaves the second where it was.
+
+2026-12-25: where the repository's object store refuses the write, as under Codex CLI's default sandbox, the script now writes the snapshot into an object directory beside its state, with the repository's store as its alternate, and hands the round a `git diff` that reads both; everywhere else the decision stands as written, so the status does not change.
