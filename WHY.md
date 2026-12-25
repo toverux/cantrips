@@ -61,8 +61,8 @@ produced, and `/ca-review` flags anything worth remembering for `/ca-commit`'s l
 
 ### Ceremony scales to the work
 
-Four tiers — small fix, feature, big/multi-session, bug — because a process that only has one gear
-gets abandoned on the work that does not need it. A typo fix does not get a spec.
+Four tiers — small fix, feature, a part worth landing alone, bug — because a process that only has
+one gear gets abandoned on the work that does not need it. A typo fix does not get a spec.
 
 ### Two harnesses, one skills tree
 

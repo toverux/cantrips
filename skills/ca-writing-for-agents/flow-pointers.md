@@ -12,11 +12,13 @@ A closing reads in this order: its trigger ("Spec published →"), "close with a
 
 `/ca-review`'s two closings stay sentences: `LOOP.md` for its sixty-line budget, `SKILL.md` because its first step names no skill.
 
-Each step names its target by this repo's bare name, adds `(user-invoked)` when the target is a user-invoked skill — so the agent hands that invocation to the user instead of a Skill call the harness rejects — and carries what decides it: the condition, the argument rule or the session hint, where there is one.
+Each step names its target by this repo's bare name, adds `(user-invoked)` when the target is a user-invoked skill — a mark for the agent, which hands that invocation to the user instead of making a Skill call the harness rejects, and never prints it — and carries what decides it: the condition, the argument rule or the session hint, where there is one.
+A step taken in a fresh session gives its command whole, the spec or ticket by its full path or reference.
+The session picks a choice's step itself, with a deputy engaged as without one.
 
 ## The format clause
 
-> (the message's final paragraph, a blockquote in full italics opening `Next:` — or `Next steps:` over one bullet per pointer — each pointer naming its skill the way this skill was itself invoked, same prefix and namespace, and ending in a one-clause rationale after an em dash)
+> (the message's final paragraph, a blockquote in full italics opening `Next:` — or `Next steps:` over one bullet per pointer — each pointer naming its skill the way this skill was itself invoked, same prefix and namespace, its `(user-invoked)` mark left out, and ending in a one-clause rationale after an em dash)
 
 ## The compact hint
 
@@ -28,7 +30,7 @@ A closing whose first rendered step naming a skill can be `/ca-review` carries t
 
 Every closing carries this line after its steps and its compact hint:
 
-> Where this session engaged a deputy through `/ca-deputy` and has not dismissed it, a choice is put to the deputy as [ROUNDS.md](../ca-deputy/ROUNDS.md) says and rendered as the one step it chose, any other closing is rendered as written, and each rendered step that names a skill is then taken: one marked `(user-invoked)` by notifying the user where the harness has a tool for it and waiting for them to type it, any other by invoking it, notifying nobody.
+> Where this session engaged a deputy through `/ca-deputy`, in deciding mode, and has not dismissed it, each rendered step that names a skill is then taken: one marked `(user-invoked)` by notifying the user where the harness has a tool for it and waiting for them to type it, any other by invoking it, notifying nobody.
 
 ## The routing clause
 
@@ -40,7 +42,7 @@ A gate that puts a decision to the user — a numbered round, a write gate, a ve
 
 One step, from a skill invoked as `/ca-compound`:
 
-> _Next: `/ca-commit` (user-invoked) — lands these writes with the rest of the diff._
+> _Next: `/ca-commit` — lands these writes with the rest of the diff._
 
 A chain with a hint due, from a skill invoked as `/cantrips:ca-diagnosing-bugs`:
 
@@ -48,5 +50,5 @@ Compact the conversation before the gate.
 
 > _Next steps:_
 >
-> - _`/cantrips:ca-review medium` (user-invoked) — hunts bugs in the fix before the commit._
-> - _`/cantrips:ca-commit` (user-invoked) — once the gate stands._
+> - _`/cantrips:ca-review medium` — hunts bugs in the fix before the commit._
+> - _`/cantrips:ca-commit` — once the gate stands._

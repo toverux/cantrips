@@ -122,8 +122,8 @@ A commit that delivered no part of a feature heads its report `📦 **Committed*
 
 Under it goes the one of these that holds, and no commentary anywhere:
 
-- **The feature has work left** → a flow pointer (the message's final paragraph, a blockquote in full italics opening `Next:` — or `Next steps:` over one bullet per pointer — each pointer naming its skill the way this skill was itself invoked, same prefix and namespace, and ending in a one-clause rationale after an em dash) reading "`/ca-implement <the next ticket>` (user-invoked) — in a fresh session, <why this one>": the lowest-numbered unresolved ticket that no unresolved one blocks, by its full path or reference.
-  Where this session engaged a deputy through `/ca-deputy` and has not dismissed it, a choice is put to the deputy as [ROUNDS.md](../ca-deputy/ROUNDS.md) says and rendered as the one step it chose, any other closing is rendered as written, and each rendered step that names a skill is then taken: one marked `(user-invoked)` by notifying the user where the harness has a tool for it and waiting for them to type it, any other by invoking it, notifying nobody.
+- **The feature has work left** → a flow pointer (the message's final paragraph, a blockquote in full italics opening `Next:` — or `Next steps:` over one bullet per pointer — each pointer naming its skill the way this skill was itself invoked, same prefix and namespace, its `(user-invoked)` mark left out, and ending in a one-clause rationale after an em dash) reading "`/ca-implement <the next ticket>` — in a fresh session, <why this one>" (user-invoked): the lowest-numbered unresolved ticket that no unresolved one blocks, by its full path or reference.
+  Where this session engaged a deputy through `/ca-deputy`, in deciding mode, and has not dismissed it, each rendered step that names a skill is then taken: one marked `(user-invoked)` by notifying the user where the harness has a tool for it and waiting for them to type it, any other by invoking it, notifying nobody.
 - **The work completes the feature** → the question of closing it, below.
 - **Neither** → "The next unit of work deserves a fresh session."
 

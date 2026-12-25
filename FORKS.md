@@ -18,10 +18,12 @@ Differences every fork shares, recorded once; per-skill sections list only what 
 - Frontmatter reworked: `version` and `source` added, `description` rewritten where the invocation mode needs it, `disable-model-invocation` and `argument-hint` set per invocation mode.
 - Every sidecar (`agents/openai.yaml`) states `policy.allow_implicit_invocation` explicitly, per AGENTS.md rule 2 — upstream ships sidecars of its own but leaves the policy block off its model-invoked skills — and the three CE forks carry a sidecar upstream lacks entirely.
 - A closing flow pointer naming the next pipeline step(s), where the fork hands on to one, carrying the format clause from [flow-pointers.md](skills/ca-writing-for-agents/flow-pointers.md) word for word and declaring several bulleted steps a chain or a choice.
+  `(user-invoked)` marks a step for the agent and is not printed, since it tells the user nothing.
   A closing whose first rendered step naming a skill can be `/ca-review` also carries that file's compact hint — a full loop pass outgrows one context window, the agent cannot observe its own context level, and the user was compacting by hand before that step; a step into `/ca-simplify` earns none, since a compaction before it loses the session's evidence of which tests proved the work.
   Where a review-tail pointer leads into `/ca-review`, the command ends at the level: the mode is the user's choice, and agents told of `--fix` and `--loop` there picked one at random; the gate takes no path, and an agent whose work shared the tree with other edits invented one.
   A pointer with a settled answer names its flag outright instead, as `/ca-review --loop` does when the loop itself stops short of green.
-  Every closing also carries that file's deputy step, which hands a closing's choice to a deputy the session engaged through `/ca-deputy` — a session-wide stand-in upstream has no counterpart for.
+  Every closing also carries that file's deputy step, which has a session with a deciding deputy engaged through `/ca-deputy` take the step it rendered — a session-wide stand-in upstream has no counterpart for.
+  The choice of step stays the session's: a deputy asked for it confirmed what the session already knew, at the price of a round trip.
 - Prose written here goes one sentence per line (AGENTS.md rule 8); a carried passage keeps upstream's line breaks.
 - Storage-touching steps speak the storage verbs, translated per repo by the loop config (`docs/agents/cantrips-loop.md`, plugin defaults otherwise) — never a path or a CLI in the skill body.
 - Reads and writes against the opt-in knowledge stores (`docs/adr/`, `docs/solutions/`) condition on the loop config enabling the store, so a repo that left one off gets no phantom read.
@@ -101,7 +103,7 @@ Verified against `v1.3.2`.
 - "Don't list every theoretical refactor an ADR forbids." not carried — the retained "only surface it when the friction is real enough to warrant revisiting the decision" already carries that constraint.
 - The `/domain-modeling` side-effect block, including the offer to write an ADR, replaced by capture through `/ca-compound` — this repo has no `/domain-modeling` skill, and `/ca-compound` owns both glossary and `docs/solutions/` writes under a user gate.
 - Upstream's gate on the rejection capture — offer it only when the reason would be needed by a future explorer to avoid re-suggesting the same thing — is not carried, its skip clause (ephemeral and self-evident reasons) standing alone — the capture routes through `/ca-compound`, whose user gate is where worth-recording is decided here.
-- Step 3 owns the close, offering `/ca-codebase-design`, `/ca-spec` or `/ca-implement` by what the interview settled, and naming a rejection as the outcome with an offer to rerun on the next candidate, because the `/ca-grilling` it runs hands back instead of closing — upstream ends on its own side-effect block and never delegates an interview, so nothing there had to decide which skill closes or what a rejection leaves behind.
+- Step 3 owns the close, offering `/ca-codebase-design`, `/ca-implement` or `/ca-spec` by what the interview settled, and naming a rejection as the outcome with an offer to rerun on the next candidate, because the `/ca-grilling` it runs hands back instead of closing — upstream ends on its own side-effect block and never delegates an interview, so nothing there had to decide which skill closes or what a rejection leaves behind.
 
 ### /ca-prototype (prototype)
 
@@ -116,6 +118,7 @@ Verified against `v1.3.2`.
 Verified against `v1.3.2`.
 
 - Step 3 writes `questionnaire-<slug>.md` where upstream writes `to-questionnaire-<slug>.md` — the rename drops the `to-` prefix, and this filename is the one the recipient sees.
+- The closing points at `/ca-grilling` and holds that step until the user brings the recipient's answers — they arrive on the recipient's clock, and the deputy step would otherwise open the interview at once.
 
 ### /ca-research (research)
 
@@ -257,9 +260,8 @@ Verified against `v1.3.2`.
 - The `/setup-matt-pocock-skills` prerequisite line not carried — per-repo setup is `/ca-setup-loop`'s job here, reached through the loop config the fork already points at.
 - Step 2's "domain glossary vocabulary" trimmed to "domain vocabulary" — upstream's provisioned glossary is a convention this pipeline never establishes.
 - Step 2's "respect ADRs in the area you're touching" not carried — the ADR read belongs to `/ca-spec` step 2 in this pipeline, which flags conflicts into the spec body this skill breaks down; the conversation-only route runs without the read, an accepted gap.
-- The vertical-slice rule on context-window sizing gains "— one ticket, one `/ca-implement` run" — the size that matters here is one run of the step this fork's closing pointer names.
-  It also says a first cut underestimates what one window carries and to prefer fewer, larger slices — the window-sized rule alone leaves an agent's first breakdown over-split.
-- Step 4's numbered list and its three field bullets replaced by a fixed format with a `T` handle per ticket and the behaviour in one sentence — the free fields came out in another layout each run, up to a paragraph per ticket.
+- The vertical-slice rule on context-window sizing replaced by one that keeps the work whole unless a part repays a session of its own — a size rule over-splits ([ADR 0017](docs/adr/0017-a-spec-or-a-split-is-earned-by-what-it-buys.md)).
+- Step 4's numbered list and its three field bullets replaced by a fixed format with a `T` handle per ticket, the behaviour in one sentence and, on a ticket split off, a line naming what the split buys — the free fields came out in another layout each run, up to a paragraph per ticket, and the user approves a split on its reason.
 - The publish step's "Do NOT close or modify any parent issue." says "the parent spec" — this pipeline's parent artifact is the `/ca-spec` document, not a tracker issue.
 - Upstream's "Work the **frontier**" sentence moves out of the publish step into the closing flow pointer — it decides which ticket `/ca-implement` takes next, not how tickets are published.
 - The publish step says the "Blocked by" line names only the ticket's blockers, and a ticket it gates follows a `**Blocks:**` label — the panel and `/ca-storage` read every ticket number before that label as a blocker, and `/ca-storage` mirrors each as a GitHub dependency, which GitHub refuses where it closes a cycle.

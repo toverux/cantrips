@@ -1,7 +1,7 @@
 ---
 name: ca-diagnosing-bugs
 description: Diagnosis loop for hard bugs and performance regressions. Use when the user says "diagnose"/"debug this", or reports something broken/throwing/failing/slow.
-version: 2.0.2
+version: 2.0.3
 source: mattpocock/skills@1.3.2 (diagnosing-bugs)
 ---
 
@@ -146,10 +146,10 @@ Required before declaring done:
 
 **Then ask: what would have prevented this bug?** If the answer involves architectural change (no good test seam, tangled callers, hidden coupling), recommend `/ca-improve-codebase-architecture` (user-invoked) with the specifics. Make the recommendation **after** the fix is in, not before — you have more information now than when you started.
 
-Bug fixed → close with a flow pointer (the message's final paragraph, a blockquote in full italics opening `Next:` — or `Next steps:` over one bullet per pointer — each pointer naming its skill the way this skill was itself invoked, same prefix and namespace, and ending in a one-clause rationale after an em dash), a **chain** rendered whole and in order, all in this session:
+Bug fixed → close with a flow pointer (the message's final paragraph, a blockquote in full italics opening `Next:` — or `Next steps:` over one bullet per pointer — each pointer naming its skill the way this skill was itself invoked, same prefix and namespace, its `(user-invoked)` mark left out, and ending in a one-clause rationale after an em dash), a **chain** rendered whole and in order, all in this session:
 
 - `/ca-review <level>` (user-invoked) the fix — suggest `low` for a trivial or mechanical diff, `high` for a large, cross-cutting, or risky one, `medium` otherwise; nothing follows the level: the gate reviews every uncommitted change, in the mode the user picks.
 - `/ca-commit` (user-invoked), stating the winning hypothesis in the commit message — its opening `/ca-compound` scan is where the root cause, the gotchas, and what didn't work become a durable learning, a `docs/solutions/` entry where that store is enabled.
 
 Where the first rendered step that names a skill is `/ca-review`, precede the blockquote with a paragraph of its own recommending that the user compact the conversation first.
-Where this session engaged a deputy through `/ca-deputy` and has not dismissed it, a choice is put to the deputy as [ROUNDS.md](../ca-deputy/ROUNDS.md) says and rendered as the one step it chose, any other closing is rendered as written, and each rendered step that names a skill is then taken: one marked `(user-invoked)` by notifying the user where the harness has a tool for it and waiting for them to type it, any other by invoking it, notifying nobody.
+Where this session engaged a deputy through `/ca-deputy`, in deciding mode, and has not dismissed it, each rendered step that names a skill is then taken: one marked `(user-invoked)` by notifying the user where the harness has a tool for it and waiting for them to type it, any other by invoking it, notifying nobody.

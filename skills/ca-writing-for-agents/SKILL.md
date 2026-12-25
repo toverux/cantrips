@@ -1,7 +1,7 @@
 ---
 name: ca-writing-for-agents
 description: Load before writing or editing any file an agent will load and act on — a skill (SKILL.md), an AGENTS.md or CLAUDE.md, or a rules file. The vocabulary and principles that make those files predictable. A session that only reads them leaves this unloaded.
-version: 3.0.1
+version: 3.1.0
 source: mattpocock/skills@1.3.2 (writing-for-agents)
 ---
 

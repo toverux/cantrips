@@ -1,7 +1,7 @@
 ---
 name: ca-grilling
 description: Grill the user relentlessly about a plan, decision, or idea. Use when the user wants to be grilled about a plan, wants a decision stress-tested, or when requirements are fuzzy before a spec is written.
-version: 3.1.0
+version: 3.2.0
 source: mattpocock/skills@1.3.2 (grilling)
 ---
 
@@ -44,12 +44,12 @@ Finding _facts_ is your job, never the user's. When a frontier question needs a 
 The session is done when the frontier is empty: every branch of the decision tree visited, nothing left silently assumed.
 Where a deputy decided any question, the close, this skill's or the invoking skill's, opens with the recap in [ROUNDS.md](../ca-deputy/ROUNDS.md).
 Where another skill invoked this interview, hand back to it there — the close belongs to whichever skill owns the flow.
-Otherwise close with a single sentence stating that shared understanding is reached — no other summary — then recommend the next step as a flow pointer (the message's final paragraph, a blockquote in full italics opening `Next:` — or `Next steps:` over one bullet per pointer — each pointer naming its skill the way this skill was itself invoked, same prefix and namespace, and ending in a one-clause rationale after an em dash) — a **choice**, rendering the step whose condition holds — and wait for the user's go-ahead:
+Otherwise close with a single sentence stating that shared understanding is reached — no other summary — then recommend the next step as a flow pointer (the message's final paragraph, a blockquote in full italics opening `Next:` — or `Next steps:` over one bullet per pointer — each pointer naming its skill the way this skill was itself invoked, same prefix and namespace, its `(user-invoked)` mark left out, and ending in a one-clause rationale after an em dash) — a **choice**, rendering the step whose condition holds — and wait for the user's go-ahead:
 
-- `/ca-spec` (user-invoked) when the outcome is a feature worth a written contract — in this session, since it synthesizes the interview; implementation then starts fresh.
-- `/ca-implement` (user-invoked) directly when it's a small fix that needs no spec — in this session, which already carries the context.
+- `/ca-implement` (user-invoked) by default — in this session, which already carries the context.
+- `/ca-spec` (user-invoked) only where it repays another round of questions and a fresh session to build in: a part the user would want landed even if the rest slipped, a part whose result decides how the rest is built, or a diff large enough to hide a dropped decision; a part only a deputy asked to have apart gets a commit of its own instead — in this session, since it synthesizes the interview.
 - `/ca-prototype` when an unresolved question survived the interview and needs empirical evidence — in this session, feeding the verdict back here.
 - `/ca-research` when an unresolved question needs facts from primary sources — it runs in the background while this session continues.
 - `/ca-questionnaire` (user-invoked) when an unresolved question needs facts only another person holds — in this session, drafting the document; the answers come back on the recipient's clock.
 
-Where this session engaged a deputy through `/ca-deputy` and has not dismissed it, a choice is put to the deputy as [ROUNDS.md](../ca-deputy/ROUNDS.md) says and rendered as the one step it chose, any other closing is rendered as written, and each rendered step that names a skill is then taken: one marked `(user-invoked)` by notifying the user where the harness has a tool for it and waiting for them to type it, any other by invoking it, notifying nobody.
+Where this session engaged a deputy through `/ca-deputy`, in deciding mode, and has not dismissed it, each rendered step that names a skill is then taken: one marked `(user-invoked)` by notifying the user where the harness has a tool for it and waiting for them to type it, any other by invoking it, notifying nobody.

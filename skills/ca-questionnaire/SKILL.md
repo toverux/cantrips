@@ -3,7 +3,7 @@ name: ca-questionnaire
 description: Turn a decision you can't fully answer into a questionnaire for someone else to fill in.
 disable-model-invocation: true
 argument-hint: "[topic]"
-version: 2.0.0
+version: 2.1.0
 source: mattpocock/skills@1.3.2 (to-questionnaire)
 ---
 
@@ -56,5 +56,6 @@ A closing catch-all: anything we didn't ask that we should know?
 
 </questionnaire-template>
 
-Questionnaire written → close with a flow pointer (the message's final paragraph, a blockquote in full italics opening `Next:` — or `Next steps:` over one bullet per pointer — each pointer naming its skill the way this skill was itself invoked, same prefix and namespace, and ending in a one-clause rationale after an em dash): `/ca-spec` (user-invoked) — once the recipient's answers are back, they settle what the spec could not.
-Where this session engaged a deputy through `/ca-deputy` and has not dismissed it, a choice is put to the deputy as [ROUNDS.md](../ca-deputy/ROUNDS.md) says and rendered as the one step it chose, any other closing is rendered as written, and each rendered step that names a skill is then taken: one marked `(user-invoked)` by notifying the user where the harness has a tool for it and waiting for them to type it, any other by invoking it, notifying nobody.
+Questionnaire written → close with a flow pointer (the message's final paragraph, a blockquote in full italics opening `Next:` — or `Next steps:` over one bullet per pointer — each pointer naming its skill the way this skill was itself invoked, same prefix and namespace, its `(user-invoked)` mark left out, and ending in a one-clause rationale after an em dash): `/ca-grilling` — once the recipient's answers are back, to settle with them the decision the questionnaire serves.
+The step waits for those answers: until the user brings them, end the turn on the pointer.
+Where this session engaged a deputy through `/ca-deputy`, in deciding mode, and has not dismissed it, each rendered step that names a skill is then taken: one marked `(user-invoked)` by notifying the user where the harness has a tool for it and waiting for them to type it, any other by invoking it, notifying nobody.

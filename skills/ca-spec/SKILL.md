@@ -2,7 +2,7 @@
 name: ca-spec
 description: Synthesize the current conversation into a published spec, test seams included.
 disable-model-invocation: true
-version: 2.0.1
+version: 2.1.0
 source: mattpocock/skills@1.3.2 (to-spec)
 ---
 
@@ -137,9 +137,9 @@ Any further notes about the feature.
 
 </spec-template>
 
-Spec published → close with a flow pointer (the message's final paragraph, a blockquote in full italics opening `Next:` — or `Next steps:` over one bullet per pointer — each pointer naming its skill the way this skill was itself invoked, same prefix and namespace, and ending in a one-clause rationale after an em dash) — a **choice**, rendering the step whose condition holds:
+Spec published → close with a flow pointer (the message's final paragraph, a blockquote in full italics opening `Next:` — or `Next steps:` over one bullet per pointer — each pointer naming its skill the way this skill was itself invoked, same prefix and namespace, its `(user-invoked)` mark left out, and ending in a one-clause rationale after an em dash) — a **choice**, rendering the step whose condition holds:
 
-- `/ca-tickets` (user-invoked) where the work spans multiple sessions or context windows — in a fresh context.
-- `/ca-implement` (user-invoked) otherwise — in a fresh context.
+- `/ca-implement <the spec>` (user-invoked) by default — in a fresh session, the spec by its full path or reference.
+- `/ca-tickets` (user-invoked) only where a part repays a session of its own: the user would want it landed even if the rest slipped, its result decides how the rest is built, or a bug in it would do lasting damage and the rest of the diff is large enough to hide it — in this session, which holds the reasons behind the spec.
 
-Where this session engaged a deputy through `/ca-deputy` and has not dismissed it, a choice is put to the deputy as [ROUNDS.md](../ca-deputy/ROUNDS.md) says and rendered as the one step it chose, any other closing is rendered as written, and each rendered step that names a skill is then taken: one marked `(user-invoked)` by notifying the user where the harness has a tool for it and waiting for them to type it, any other by invoking it, notifying nobody.
+Where this session engaged a deputy through `/ca-deputy`, in deciding mode, and has not dismissed it, each rendered step that names a skill is then taken: one marked `(user-invoked)` by notifying the user where the harness has a tool for it and waiting for them to type it, any other by invoking it, notifying nobody.

@@ -103,8 +103,8 @@ The loop shrinks and grows with the work:
 | The work                   | The path                                                                |
 | -------------------------- | ----------------------------------------------------------------------- |
 | A small fix                | Ask for the fix, then `/ca-review low --fsd` and `/ca-commit`.          |
-| A feature                  | The five commands above.                                                |
-| More than one session long | Add `/ca-tickets` after the spec, then `/ca-implement` once per ticket. |
+| A feature                  | The five commands above. Skip `/ca-spec` when the change is small.      |
+| A part worth landing alone | Add `/ca-tickets` after the spec, then `/ca-implement` once per ticket. |
 | A bug                      | Start with `/ca-diagnosing-bugs`. It builds a repro before it guesses.  |
 
 ## What you get
@@ -145,7 +145,7 @@ Every skill closes on where the work stands and what to type next:
 
 <p align="center">
   <img src="docs/art/commit.png" width="720"
-    alt="A terminal. The user types /ca-commit. The reply reads: Committed, rate-limit, 2 of 3 tickets resolved. Then the commit: 3f9c2ab feat(api): limit requests per API key, so one client cannot starve the rest. Then, as a quote: Next: /ca-implement rate-limit 03 (user-invoked), in a fresh session, the last ticket, and nothing blocks it.">
+    alt="A terminal. The user types /ca-commit. The reply reads: Committed, rate-limit, 2 of 3 tickets resolved. Then the commit: 3f9c2ab feat(api): limit requests per API key, so one client cannot starve the rest. Then, as a quote: Next: /ca-implement .scratch/rate-limit/03-retry-after.md, in a fresh session, the last ticket, and nothing blocks it.">
 </p>
 
 Come back after a week, and GitHub says where each project stands:
@@ -212,7 +212,7 @@ What to know first:
 | ------------------------------------------------------------- | -------------------------------------------------------- |
 | [`/ca-grilling`](docs/reference.md#ca-grilling)               | Questions your plan until nothing is assumed.            |
 | [`/ca-spec`](docs/reference.md#ca-spec)                       | Writes the decisions down as a spec.                     |
-| [`/ca-tickets`](docs/reference.md#ca-tickets)                 | Slices a big spec into tickets, one per session.         |
+| [`/ca-tickets`](docs/reference.md#ca-tickets)                 | Slices a spec into tickets, where a split is worth it.   |
 | [`/ca-implement`](docs/reference.md#ca-implement)             | Builds the spec or one ticket.                           |
 | [`/ca-tdd`](docs/reference.md#ca-tdd)                         | Keeps the tests honest: red, then green.                 |
 | [`/ca-simplify`](docs/reference.md#ca-simplify)               | Cleans up before review, without changing behavior.      |

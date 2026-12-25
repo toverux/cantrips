@@ -18,7 +18,7 @@ the authoritative source. 🧑 you type it; 🤖 the agent loads it on its own w
 | -------------------------------------------- | ---------- | ---------------------------------------------------------------------------- |
 | [`/ca-grilling`](#ca-grilling)               | 🧑🤖       | Relentless round-by-round interview to stress-test the plan.                 |
 | [`/ca-spec`](#ca-spec)                       | 🧑         | Publish the conversation as a spec, test seams included.                     |
-| [`/ca-tickets`](#ca-tickets)                 | 🧑         | Slice a big spec into tracer-bullet tickets, one per fresh context.          |
+| [`/ca-tickets`](#ca-tickets)                 | 🧑         | Slice a spec into tracer-bullet tickets, where a split is worth it.          |
 | [`/ca-implement`](#ca-implement)             | 🧑         | Execute the spec or one ticket, driving `/ca-tdd` at the agreed seams.       |
 | [`/ca-tdd`](#ca-tdd)                         | 🧑🤖       | Red-green-refactor discipline, with its anti-patterns catalogue.             |
 | [`/ca-simplify`](#ca-simplify)               | 🧑         | Optional preserving quality pass before review.                              |
@@ -53,9 +53,11 @@ the authoritative source. 🧑 you type it; 🤖 the agent loads it on its own w
 **rounds** over a decision tree, each round asking the whole **frontier**, every question whose
 prerequisites are settled, numbered and each with a recommended answer. Facts are looked up in the
 environment, a fact living in external docs routes to `/ca-research`, and _decisions_ are yours. It
-closes when the frontier is empty, pointing at `/ca-spec` for feature-sized outcomes or
-`/ca-implement` for small fixes. Where a deputy answered, it closes on a recap of every question and
-its decision, the surprising ones in bold; change one, and any question it reopens comes to you.
+closes when the frontier is empty, pointing at `/ca-implement`, or at `/ca-spec` where the work is
+worth another round of questions: a part you would land on its own, a part that decides how the rest
+is built, or a diff large enough to hide a dropped decision. Where a deputy answered, it closes on a
+recap of every question and its decision, the surprising ones in bold; change one, and any question
+it reopens comes to you.
 
 ### `/ca-spec`
 
@@ -64,15 +66,18 @@ its decision, the surprising ones in bold; change one, and any question it reope
 where those stores are enabled, never past specs) and stops on numbered rounds of questions: before
 drafting, on every standing ADR the design touches and the proposed **test seams**; after drafting,
 on what a reread of the draft left unsettled. A conversation holding no design decisions gets
-`/ca-grilling` recommended instead. Next is `/ca-tickets` when the work spans sessions, else
-`/ca-implement`, in a fresh context either way.
+`/ca-grilling` recommended instead. Next is `/ca-implement` in a fresh session, or `/ca-tickets` in
+this one where a part of the work is worth a session of its own.
 
 ### `/ca-tickets`
 
-**Slice a big spec into tracer-bullet tickets, one per fresh context window.** Each ticket is a
-**vertical slice** that lands demoable and green on its own, with **blocking edges** exposing which
-ones can start at once; wide mechanical refactors get expand-contract sequencing instead. It drafts
-the slices, quizzes you on granularity and edges until you approve, then publishes one ticket per
+**Slice a spec into tracer-bullet tickets, where a split is worth it.** Each ticket costs you a
+build, a review and a commit, so the work stays in one ticket unless a part repays that: you would
+land it even if the rest slipped, its result decides how the rest is built, or a bug in it would do
+lasting damage and a large diff could hide it. Each ticket is a **vertical slice** that lands
+demoable and green on its own, with **blocking edges** exposing which ones can start at once; wide
+mechanical refactors get expand-contract sequencing instead. It drafts the slices, says what each
+split buys, quizzes you on granularity and edges until you approve, then publishes one ticket per
 slice, numbered in dependency order, with acceptance criteria.
 
 ### `/ca-implement`
@@ -189,15 +194,15 @@ what didn't work into a durable learning.
 ### `/ca-deputy`
 
 **A stand-in that runs the loop in your place, or advises while you run it.** Type it once before
-stepping away, with standing orders in plain words or nothing at all, and every round, gate and
-closing a later skill would put to you goes to the deputy for the rest of the session; where the
-step it picks is one you type, the session notifies you and waits for the keystroke, and a round you
-answer yourself stands on your answer. Ask it to advise instead and it recommends on each while you
-give every final answer. It decides broadly and hands back only what you kept: the commit, a change
-to what the feature is, anything that commits money or a third party, and a taste call your orders
-do not settle. Add `--retroactive` and it also takes the questions already on the table: it answers
-the ones still open and reviews the ones already answered. A later `/ca-deputy` takes new orders, a
-switch of mode, or a dismissal.
+stepping away, with standing orders in plain words or nothing at all, and every round and gate a
+later skill would put to you goes to the deputy for the rest of the session. The session picks each
+next step itself; where that step is one you type, it notifies you and waits for the keystroke. A
+round you answer yourself stands on your answer. Ask it to advise instead and it recommends on each
+while you give every final answer. It decides broadly and hands back only what you kept: the commit,
+a change to what the feature is, anything that commits money or a third party, and a taste call your
+orders do not settle. Add `--retroactive` and it also takes the questions already on the table: it
+answers the ones still open and reviews the ones already answered. A later `/ca-deputy` takes new
+orders, a switch of mode, or a dismissal.
 
 ### `/ca-setup-loop`
 
