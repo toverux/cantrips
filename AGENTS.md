@@ -56,6 +56,7 @@ Nothing fails when one drifts, so check them yourself whenever you touch the fil
 - `docs/art/`: the pictures README.md and `docs/reference.md` show, as rendered PNGs; `docs/loop-panel.png` is the pane's capture, shot as `mod/AGENTS.md` says.
   Their sources, and the tools that render them and preview a page as GitHub shows it, live on the orphan `art` branch, which holds nothing else: check it out with `git worktree add .scratch/art art` and follow its README.
   A picture of a skill's output goes stale when the skill changes that format: re-render it in the same change, the source committed on `art` and the PNG here.
+  Push `art` whenever you push `main`: a push of `main` leaves it behind, and says nothing.
 - `scripts/`: repository tooling — the bodies `mise.toml`'s tasks wrap, kept in files so a task definition reads as what it runs.
   Root `scripts/` maintains this repository, unlike the `scripts/` directories inside skill folders, which are shipped assets an installed skill invokes; no skill in the plugin's tree may reference anything here.
   `mise.toml` runs these directly, so stage anything added here with `git add --chmod=+x` — a plain add records mode 100644 and the task then fails on a fresh Unix checkout.
